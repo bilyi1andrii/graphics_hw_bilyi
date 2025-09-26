@@ -1,0 +1,234 @@
+#include "Graphics.h"
+
+bool Graphics::Initialize(HWND hwnd, int width, int height) {
+    windowWidth = width;
+    windowHeight = height;
+
+    if (!InitializeDirectX(hwnd))
+        return false;
+
+    if (!InitializeShaders())
+        return false;
+
+    if (!InitializeScene())
+        return false;
+
+    return true;
+}
+
+void Graphics::RenderFrame() {
+    float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
+    deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
+    deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+
+
+    deviceContext->IASetInputLayout(vertexshader.GetInputLayout());
+    deviceContext->IASetPrimitiveTopology(D3D10_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    deviceContext->RSSetState(rasterizerState.Get());
+    deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
+    deviceContext->VSSetShader(vertexshader.GetShader(), NULL, 0);
+    deviceContext->PSSetShader(pixelshader.GetShader(), NULL, 0);
+
+    const auto VP = camera.GetViewMatrix() * camera.GetProjectionMatrix();
+
+    {
+        const UINT halfModel = model.GetIndexBufferSize() / 2;
+        model2.Draw(VP, 0, model2.GetIndexBufferSize());
+
+        model.Draw(VP, 0, halfModel);
+
+        deviceContext->PSSetShader(pixelshader2.GetShader(), NULL, 0);
+        model.Draw(VP, halfModel, halfModel);
+    }
+    swapchain->Present(1, NULL);
+}
+
+bool Graphics::InitializeDirectX(HWND hwnd) {
+    try {
+        std::vector<AdapterData> adapters = AdapterReader::GetAdapters();
+
+        if (adapters.empty()) {
+            ErrorLogger::Log("No DXGI Adapters found.");
+            return false;
+        }
+        AdapterData adapter = adapters[0];
+        for (int i = 1 ; i < adapters.size(); i++) {
+            if (adapter.description.DedicatedVideoMemory < adapters[i].description.DedicatedVideoMemory)
+                adapter = adapters[i];
+        }
+
+        DXGI_SWAP_CHAIN_DESC scd = {};
+
+        scd.BufferDesc.Width = windowWidth;
+        scd.BufferDesc.Height = windowHeight;
+        scd.BufferDesc.RefreshRate.Numerator = 60;
+        scd.BufferDesc.RefreshRate.Denominator = 1;
+        scd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        scd.BufferDesc.ScanlineOrdering = DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
+        scd.BufferDesc.Scaling = DXGI_MODE_SCALING_UNSPECIFIED;
+
+        scd.SampleDesc.Count = 1;
+        scd.SampleDesc.Quality = 0;
+
+        scd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        scd.BufferCount = 1;
+        scd.OutputWindow = hwnd;
+        scd.Windowed = TRUE;
+        scd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+        scd.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+
+        HRESULT hr;
+        hr = D3D11CreateDeviceAndSwapChain(adapter.pAdapter, // IDXGI Adapter
+                                           D3D_DRIVER_TYPE_UNKNOWN,
+                                           NULL, // For software driver type
+                                           NULL, // Flags for runtime layers
+                                           NULL, // Feature levels array
+                                           0, // Number of feature levels in array
+                                           D3D11_SDK_VERSION,
+                                           &scd, // Swapchain description
+                                           swapchain.GetAddressOf(), // Swapchain Address
+                                           device.GetAddressOf(), // Device Address
+                                           NULL, // Supported feature level
+                                           deviceContext.GetAddressOf()); // Device Context Address
+
+        COM_ERROR_IF_FAILED(hr, "Failed to create swap chain.");
+
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
+        hr = swapchain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void **>(backBuffer.GetAddressOf()));
+        COM_ERROR_IF_FAILED(hr, "GetBuffer Failed.");
+
+        hr = device->CreateRenderTargetView(backBuffer.Get(), NULL, renderTargetView.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create render target view.");
+
+        //Describe our Depth/Stencil Buffer
+        D3D11_TEXTURE2D_DESC depthStencilDesc;
+        depthStencilDesc.Width = windowWidth;
+        depthStencilDesc.Height = windowHeight;
+        depthStencilDesc.MipLevels = 1;
+        depthStencilDesc.ArraySize = 1;
+        depthStencilDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+        depthStencilDesc.SampleDesc.Count = 1;
+        depthStencilDesc.SampleDesc.Quality = 0;
+        depthStencilDesc.Usage = D3D11_USAGE_DEFAULT;
+        depthStencilDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+        depthStencilDesc.CPUAccessFlags = 0;
+        depthStencilDesc.MiscFlags = 0;
+
+        hr = device->CreateTexture2D(&depthStencilDesc, NULL, depthStencilBuffer.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create depth stencil buffer.");
+
+        hr = device->CreateDepthStencilView(depthStencilBuffer.Get(), NULL, depthStencilView.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create depth stencil view.");
+
+        deviceContext->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), depthStencilView.Get());
+
+        //Create depth stencil state
+        D3D11_DEPTH_STENCIL_DESC depthstencildesc = {};
+
+        depthstencildesc.DepthEnable = true;
+        depthstencildesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+        depthstencildesc.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+
+        hr = device->CreateDepthStencilState(&depthstencildesc, depthStencilState.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create depth stencil state.");
+
+        //Create the Viewport
+        D3D11_VIEWPORT viewport = {};
+
+        viewport.TopLeftX = 0;
+        viewport.TopLeftY = 0;
+        viewport.Width = windowWidth;
+        viewport.Height = windowHeight;
+        viewport.MinDepth = 0.0f;
+        viewport.MaxDepth = 1.0f;
+
+        //Set the Viewport
+        deviceContext->RSSetViewports(1, &viewport);
+
+        //Create Rasterizer State
+        D3D11_RASTERIZER_DESC rasterizerDesc = {};;
+
+        rasterizerDesc.FillMode = D3D11_FILL_SOLID;
+        rasterizerDesc.CullMode = D3D11_CULL_BACK; // D3D11_CULL_NONE render back or front of a tri
+        // rasterizerDesc.FrontCounterClockwise = TRUE; counter-clockwise triangle drawing
+        hr = device->CreateRasterizerState(&rasterizerDesc, rasterizerState.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create rasterizer state.");
+
+        //Create sampler description for sampler state
+        // D3D11_SAMPLER_DESC sampDesc = {};
+        // sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        // sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
+        // sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
+        // sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+        // sampDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
+        // sampDesc.MinLOD = 0;
+        // sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
+        // hr = device->CreateSamplerState(&sampDesc, samplerState.GetAddressOf()); //Create sampler state
+        // COM_ERROR_IF_FAILED(hr, "Failed to create sampler state.");
+
+        return true;
+    } catch (COMException &exception) {
+        ErrorLogger::Log(exception);
+        return false;
+    }
+}
+
+bool Graphics::InitializeShaders() {
+    D3D11_INPUT_ELEMENT_DESC layout[] =
+    {
+        {
+            "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
+        {
+            "COLOR", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
+    };
+
+    UINT numElements = ARRAYSIZE(layout);
+
+    if (!vertexshader.Initialize(device, L"../Resources/shader_vs.cso", layout, numElements))
+        return false;
+
+    if (!pixelshader.Initialize(device, L"../Resources/shader_ps.cso"))
+        return false;
+
+    if (!pixelshader2.Initialize(device, L"../Resources/shader_ps2.cso"))
+        return false;
+
+
+    return true;
+}
+
+bool Graphics::InitializeScene() {
+    try {
+
+
+        // hr = DX::CreateWICTextureFromFile(device.Get(), L"../Resources/piano.PNG", nullptr,
+        //                                   myTexture.GetAddressOf());
+        // COM_ERROR_IF_FAILED(hr, "Failed to create wic texture from file.");
+
+        HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
+
+        if (!model.Initialize(device.Get(), deviceContext.Get(), constantBuffer))
+            return false;
+
+        model.SetPosition(0.0f, 0.0f, 0.0f);
+
+        if (!model2.Initialize(device.Get(), deviceContext.Get(), constantBuffer))
+            return false;
+
+        model2.SetPosition(-4.0f, 0.0f, 0.0f);
+
+        camera.SetPosition(0.0f, 0.0f, -2.0f);
+        camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
+                                   1000.0f);
+
+        return true;
+    } catch (COMException &exception) {
+        ErrorLogger::Log(exception);
+        return false;
+    }
+}
