@@ -1,0 +1,10 @@
+#ifndef D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H
+#define D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H
+
+#include <DirectXMath.h>
+
+struct CB_VS_vertexshader {
+    DirectX::XMMATRIX mat;
+};
+
+#endif //D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H
