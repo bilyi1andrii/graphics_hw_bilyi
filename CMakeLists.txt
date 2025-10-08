@@ -19,7 +19,6 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/Shaders.cpp
         Graphics/Camera.cpp
         Helpers/Timer.cpp
-        Graphics/Model.h
         Graphics/Model.cpp
 )
 

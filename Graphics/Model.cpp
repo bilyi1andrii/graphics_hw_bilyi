@@ -85,8 +85,6 @@ void Model::UpdateWorldMatrix(bool is_orbit) {
 
     DX::XMMATRIX vecRotationMatrix = DX::XMMatrixRotationRollPitchYaw(0.0f, rot.y, 0.0f);
     vec_forward = XMVector3TransformCoord(DEFAULT_FORWARD_VECTOR, vecRotationMatrix);
-    vec_backward = XMVector3TransformCoord(DEFAULT_BACKWARD_VECTOR, vecRotationMatrix);
-    vec_left = XMVector3TransformCoord(DEFAULT_LEFT_VECTOR, vecRotationMatrix);
     vec_right = XMVector3TransformCoord(DEFAULT_RIGHT_VECTOR, vecRotationMatrix);
 }
 
@@ -212,18 +210,18 @@ void Model::SetLookAtPos(DX::XMFLOAT3 lookAtPos) {
     SetRotation(pitch, yaw, 0.0f);
 }
 
-const DX::XMVECTOR &Model::GetForwardVector() const {
+DX::XMVECTOR Model::GetForwardVector() const {
     return vec_forward;
 }
 
-const DX::XMVECTOR &Model::GetRightVector() const {
+DX::XMVECTOR Model::GetRightVector() const {
     return vec_right;
 }
 
-const DX::XMVECTOR &Model::GetBackwardVector() const {
-    return vec_backward;
+DX::XMVECTOR Model::GetBackwardVector() const {
+    return DX::XMVectorNegate(vec_forward);
 }
 
-const DX::XMVECTOR &Model::GetLeftVector() const {
-    return vec_left;
+DX::XMVECTOR Model::GetLeftVector() const {
+    return DX::XMVectorNegate(vec_right);
 }

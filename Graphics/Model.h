@@ -5,8 +5,7 @@
 #include "VertexBuffer.h"
 #include "IndexBuffer.h"
 #include "ConstantBuffer.h"
-
-namespace DX = DirectX;
+#include "Default.h"
 
 class Model {
 public:
@@ -16,8 +15,6 @@ public:
     void Draw(const DX::XMMATRIX &viewProjectionMatrix, UINT startIndex, UINT indexCount);
 
     UINT GetIndexBufferSize();
-
-    // void DrawSubset(UINT startIndex, UINT indexCount, const DirectX::XMMATRIX &viewProj);
 
     const DX::XMVECTOR &GetPositionVector() const;
 
@@ -53,13 +50,13 @@ public:
 
     void SetLookAtPos(DX::XMFLOAT3 lootAtPos);
 
-    const DX::XMVECTOR &GetForwardVector() const;
+    DX::XMVECTOR GetForwardVector() const;
 
-    const DX::XMVECTOR &GetRightVector() const;
+    DX::XMVECTOR GetRightVector() const;
 
-    const DX::XMVECTOR &GetBackwardVector() const;
+    DX::XMVECTOR GetBackwardVector() const;
 
-    const DX::XMVECTOR &GetLeftVector() const;
+    DX::XMVECTOR GetLeftVector() const;
 
 private:
     void UpdateWorldMatrix(bool is_orbit = false);
@@ -79,16 +76,9 @@ private:
     DX::XMFLOAT3 pos;
     DX::XMFLOAT3 rot;
 
-    const DX::XMVECTOR DEFAULT_FORWARD_VECTOR = DX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
-    const DX::XMVECTOR DEFAULT_UP_VECTOR = DX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
-    const DX::XMVECTOR DEFAULT_BACKWARD_VECTOR = DX::XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
-    const DX::XMVECTOR DEFAULT_LEFT_VECTOR = DX::XMVectorSet(-1.0f, 0.0f, 0.0f, 0.0f);
-    const DX::XMVECTOR DEFAULT_RIGHT_VECTOR = DX::XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f);
 
     DX::XMVECTOR vec_forward;
-    DX::XMVECTOR vec_left;
     DX::XMVECTOR vec_right;
-    DX::XMVECTOR vec_backward;
 };
 
 #endif //D3D11_TUTORIAL_MODEL_H

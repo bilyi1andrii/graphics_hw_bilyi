@@ -149,20 +149,20 @@ void Camera::SetLookAtPos(DX::XMFLOAT3 lookAtPos) {
     SetRotation(pitch, yaw, 0.0f);
 }
 
-const DX::XMVECTOR &Camera::GetForwardVector() const {
+DX::XMVECTOR Camera::GetForwardVector() const {
     return vec_forward;
 }
 
-const DX::XMVECTOR &Camera::GetRightVector() const {
+DX::XMVECTOR Camera::GetRightVector() const {
     return vec_right;
 }
 
-const DX::XMVECTOR &Camera::GetBackwardVector() const {
-    return vec_backward;
+DX::XMVECTOR Camera::GetBackwardVector() const {
+    return DX::XMVectorNegate(vec_forward);
 }
 
-const DX::XMVECTOR &Camera::GetLeftVector() const {
-    return vec_left;
+DX::XMVECTOR Camera::GetLeftVector() const {
+    return DX::XMVectorNegate(vec_right);
 }
 
 
@@ -181,7 +181,5 @@ void Camera::UpdateViewMatrix() //Updates view matrix and also updates the movem
 
     DX::XMMATRIX vecRotationMatrix = DirectX::XMMatrixRotationRollPitchYaw(0.0f, rot.y, 0.0f);
     vec_forward = XMVector3TransformCoord(DEFAULT_FORWARD_VECTOR, vecRotationMatrix);
-    vec_backward = XMVector3TransformCoord(DEFAULT_BACKWARD_VECTOR, vecRotationMatrix);
-    vec_left = XMVector3TransformCoord(DEFAULT_LEFT_VECTOR, vecRotationMatrix);
     vec_right = XMVector3TransformCoord(DEFAULT_RIGHT_VECTOR, vecRotationMatrix);
 }
