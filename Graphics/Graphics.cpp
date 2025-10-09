@@ -26,6 +26,7 @@ void Graphics::RenderFrame() {
     deviceContext->IASetPrimitiveTopology(D3D10_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     deviceContext->RSSetState(rasterizerState.Get());
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
+    deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
     deviceContext->VSSetShader(vertexshader.GetShader(), NULL, 0);
     deviceContext->PSSetShader(pixelshader.GetShader(), NULL, 0);
 
@@ -33,12 +34,12 @@ void Graphics::RenderFrame() {
 
     {
         const UINT halfModel = model.GetIndexBufferSize() / 2;
-        model2.Draw(VP, 0, model2.GetIndexBufferSize());
+        model.Draw(VP, 0, model.GetIndexBufferSize());
 
-        model.Draw(VP, 0, halfModel);
+        // model.Draw(VP, 0, halfModel);
 
-        deviceContext->PSSetShader(pixelshader2.GetShader(), NULL, 0);
-        model.Draw(VP, halfModel, halfModel);
+        // deviceContext->PSSetShader(pixelshader2.GetShader(), NULL, 0);
+        // model.Draw(VP, halfModel, halfModel);
     }
     swapchain->Present(1, NULL);
 }
@@ -52,7 +53,7 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
             return false;
         }
         AdapterData adapter = adapters[0];
-        for (int i = 1 ; i < adapters.size(); i++) {
+        for (int i = 1; i < adapters.size(); i++) {
             if (adapter.description.DedicatedVideoMemory < adapters[i].description.DedicatedVideoMemory)
                 adapter = adapters[i];
         }
@@ -155,16 +156,16 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         COM_ERROR_IF_FAILED(hr, "Failed to create rasterizer state.");
 
         //Create sampler description for sampler state
-        // D3D11_SAMPLER_DESC sampDesc = {};
-        // sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
-        // sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
-        // sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
-        // sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
-        // sampDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
-        // sampDesc.MinLOD = 0;
-        // sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
-        // hr = device->CreateSamplerState(&sampDesc, samplerState.GetAddressOf()); //Create sampler state
-        // COM_ERROR_IF_FAILED(hr, "Failed to create sampler state.");
+        D3D11_SAMPLER_DESC sampDesc = {};
+        sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
+        sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
+        sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+        sampDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
+        sampDesc.MinLOD = 0;
+        sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
+        hr = device->CreateSamplerState(&sampDesc, samplerState.GetAddressOf()); //Create sampler state
+        COM_ERROR_IF_FAILED(hr, "Failed to create sampler state.");
 
         return true;
     } catch (COMException &exception) {
@@ -184,18 +185,23 @@ bool Graphics::InitializeShaders() {
             "COLOR", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
+        {
+            "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
+
     };
 
     UINT numElements = ARRAYSIZE(layout);
 
-    if (!vertexshader.Initialize(device, L"../Resources/shader_vs.cso", layout, numElements))
+    if (!vertexshader.Initialize(device, L"../Shaders/shader_vs.cso", layout, numElements))
         return false;
 
-    if (!pixelshader.Initialize(device, L"../Resources/shader_ps.cso"))
+    if (!pixelshader.Initialize(device, L"../Shaders/shader_ps.cso"))
         return false;
 
-    if (!pixelshader2.Initialize(device, L"../Resources/shader_ps2.cso"))
-        return false;
+    // if (!pixelshader2.Initialize(device, L"../Resources/shader_ps2.cso"))
+    //     return false;
 
 
     return true;
@@ -203,24 +209,22 @@ bool Graphics::InitializeShaders() {
 
 bool Graphics::InitializeScene() {
     try {
+        HRESULT hr = DX::CreateWICTextureFromFile(device.Get(), L"../Data/Textures/images.JPG", nullptr,
+                                                  myTexture.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create wic texture from file.");
 
-
-        // hr = DX::CreateWICTextureFromFile(device.Get(), L"../Resources/piano.PNG", nullptr,
-        //                                   myTexture.GetAddressOf());
-        // COM_ERROR_IF_FAILED(hr, "Failed to create wic texture from file.");
-
-        HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
+        hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
 
-        if (!model.Initialize(device.Get(), deviceContext.Get(), constantBuffer))
+        if (!model.Initialize(device.Get(), deviceContext.Get(), myTexture.Get(), constantBuffer))
             return false;
 
         model.SetPosition(0.0f, 0.0f, 0.0f);
 
-        if (!model2.Initialize(device.Get(), deviceContext.Get(), constantBuffer))
-            return false;
-
-        model2.SetPosition(-4.0f, 0.0f, 0.0f);
+        // if (!model2.Initialize(device.Get(), deviceContext.Get(), myTexture.Get(), constantBuffer))
+        //     return false;
+        //
+        // model2.SetPosition(-4.0f, 0.0f, 0.0f);
 
         camera.SetPosition(0.0f, 0.0f, -2.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,

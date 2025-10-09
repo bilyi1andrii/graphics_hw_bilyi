@@ -184,7 +184,8 @@ void Engine::Update() {
             }
         }
     }
-    gfx.model2.AdjustRotation(0.001f * dt, 0.001f * dt, 0.0f, true);
+    // gfx.model.AdjustRotation(0.001f * dt, 0.001f * dt, 0.0f);
+    // gfx.model.AdjustPosition(0.001f * dt, 0.001f * dt, 0.0f)
 
     const float cameraSpeed = 0.005f * dt;
 

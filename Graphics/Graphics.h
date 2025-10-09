@@ -15,7 +15,7 @@ public:
     void RenderFrame();
     Camera camera;
     Model model;
-    Model model2;
+    // Model model2;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -29,7 +29,7 @@ private:
 
     VertexShader vertexshader;
     PixelShader pixelshader;
-    PixelShader pixelshader2;
+    // PixelShader pixelshader2;
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
 
 
@@ -41,8 +41,8 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState;
 
-    // Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerState;
-    // Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> myTexture;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerState;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> myTexture;
 
     int windowHeight = 0;
     int windowWidth = 0;

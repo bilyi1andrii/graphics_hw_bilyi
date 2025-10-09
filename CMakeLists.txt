@@ -20,6 +20,7 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/Camera.cpp
         Helpers/Timer.cpp
         Graphics/Model.cpp
+        Graphics/Default.cpp
 )
 
 
@@ -53,14 +54,14 @@ target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
         D3DCompiler
 )
 
-set(SHADER_VS_SOURCE ${CMAKE_SOURCE_DIR}/Resources/vertexshader.hlsl)
-set(SHADER_VS_OUTPUT ${CMAKE_SOURCE_DIR}/Resources/shader_vs.cso)
+set(SHADER_VS_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/vertexshader.hlsl)
+set(SHADER_VS_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_vs.cso)
 
-set(SHADER_PS_SOURCE ${CMAKE_SOURCE_DIR}/Resources/pixelshader.hlsl)
-set(SHADER_PS_OUTPUT ${CMAKE_SOURCE_DIR}/Resources/shader_ps.cso)
+set(SHADER_PS_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/pixelshader.hlsl)
+set(SHADER_PS_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_ps.cso)
 
-set(SHADER_PS2_SOURCE ${CMAKE_SOURCE_DIR}/Resources/pixelshader2.hlsl)
-set(SHADER_PS2_OUTPUT ${CMAKE_SOURCE_DIR}/Resources/shader_ps2.cso)
+set(SHADER_PS2_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/pixelshader2.hlsl)
+set(SHADER_PS2_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_ps2.cso)
 
 
 add_custom_command(
