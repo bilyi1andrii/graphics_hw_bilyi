@@ -1,5 +1,16 @@
-#include "Default.h"
+#include "MotionObj.h"
 
+#include <cmath>
+
+MotionObj::MotionObj()
+    : posVector(DX::XMVectorZero())
+    , rotVector(DX::XMVectorZero())
+    , pos{0.f, 0.f, 0.f}
+, rot{0.f, 0.f, 0.f}
+, vec_forward(DX::XMVectorSet(0.f, 0.f, 1.f, 0.f)) // +Z forward (LH)
+, vec_right  (DX::XMVectorSet(1.f, 0.f, 0.f, 0.f)) // +X right
+{
+}
 
 const DX::XMVECTOR &MotionObj::GetPositionVector() const {
     return posVector;
@@ -97,13 +108,13 @@ void MotionObj::SetLookAtPos(DX::XMFLOAT3 lookAtPos) {
 
     float pitch = 0.0f;
     if (lookAtPos.y != 0.0f) {
-        const float distance = sqrt(lookAtPos.x * lookAtPos.x + lookAtPos.z * lookAtPos.z);
-        pitch = atan(lookAtPos.y / distance);
+        const float distance = std::sqrt(lookAtPos.x * lookAtPos.x + lookAtPos.z * lookAtPos.z);
+        pitch = std::atan(lookAtPos.y / distance);
     }
 
     float yaw = 0.0f;
     if (lookAtPos.x != 0.0f) {
-        yaw = atan(lookAtPos.x / lookAtPos.z);
+        yaw = std::atan(lookAtPos.x / lookAtPos.z);
     }
     if (lookAtPos.z > 0)
         yaw += DX::XM_PI;

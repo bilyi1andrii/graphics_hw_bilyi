@@ -1,6 +1,7 @@
 #include "StringConverter.h"
 
 #include "AdapterReader.h"
+#include <algorithm>
 
 std::wstring StringConverter::StringToWide(std::string str) {
     std::wstring wide_string(str.begin(), str.end());
@@ -13,4 +14,29 @@ std::string StringConverter::WideToString(const wchar_t *wstr) {
     std::string result(len - 1, '\0');
     WideCharToMultiByte(CP_UTF8, 0, wstr, -1, result.data(), len, nullptr, nullptr);
     return result;
+}
+
+std::string StringConverter::GetDirectoryFromPath(const std::string &filepath) {
+    size_t off1 = filepath.find_last_of('\\');
+    size_t off2 = filepath.find_last_of('/');
+    if (off1 == std::string::npos && off2 == std::string::npos) //If no slash or backslash in path?
+    {
+        return "";
+    }
+    if (off1 == std::string::npos) {
+        return filepath.substr(0, off2);
+    }
+    if (off2 == std::string::npos) {
+        return filepath.substr(0, off1);
+    }
+    //If both exists, need to use the greater offset
+    return filepath.substr(0, std::max(off1, off2));
+}
+
+std::string StringConverter::GetFileExtension(const std::string &filename) {
+    size_t off = filename.find_last_of('.');
+    if (off == std::string::npos) {
+        return {};
+    }
+    return std::string(filename.substr(off + 1));
 }

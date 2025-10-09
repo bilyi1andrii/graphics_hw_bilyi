@@ -1,7 +1,7 @@
 #ifndef D3D11_TUTORIAL_CAMERA_H
 #define D3D11_TUTORIAL_CAMERA_H
 
-#include "Default.h"
+#include "MotionObj.h"
 
 class Camera: public MotionObj {
 public:

@@ -33,13 +33,7 @@ void Graphics::RenderFrame() {
     const auto VP = camera.GetViewMatrix() * camera.GetProjectionMatrix();
 
     {
-        const UINT halfModel = model.GetIndexBufferSize() / 2;
-        model.Draw(VP, 0, model.GetIndexBufferSize());
-
-        // model.Draw(VP, 0, halfModel);
-
-        // deviceContext->PSSetShader(pixelshader2.GetShader(), NULL, 0);
-        // model.Draw(VP, halfModel, halfModel);
+        gameObject.Draw(VP);
     }
     swapchain->Present(1, NULL);
 }
@@ -182,10 +176,6 @@ bool Graphics::InitializeShaders() {
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
         {
-            "COLOR", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
-            D3D11_INPUT_PER_VERTEX_DATA, 0
-        },
-        {
             "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
@@ -200,31 +190,19 @@ bool Graphics::InitializeShaders() {
     if (!pixelshader.Initialize(device, L"../Shaders/shader_ps.cso"))
         return false;
 
-    // if (!pixelshader2.Initialize(device, L"../Resources/shader_ps2.cso"))
-    //     return false;
-
-
     return true;
 }
 
 bool Graphics::InitializeScene() {
     try {
-        HRESULT hr = DX::CreateWICTextureFromFile(device.Get(), L"../Data/Textures/images.JPG", nullptr,
-                                                  myTexture.GetAddressOf());
-        COM_ERROR_IF_FAILED(hr, "Failed to create wic texture from file.");
-
-        hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
+        HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
 
-        if (!model.Initialize(device.Get(), deviceContext.Get(), myTexture.Get(), constantBuffer))
+        const std::string filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
+
+        if (!gameObject.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
             return false;
 
-        model.SetPosition(0.0f, 0.0f, 0.0f);
-
-        // if (!model2.Initialize(device.Get(), deviceContext.Get(), myTexture.Get(), constantBuffer))
-        //     return false;
-        //
-        // model2.SetPosition(-4.0f, 0.0f, 0.0f);
 
         camera.SetPosition(0.0f, 0.0f, -2.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,

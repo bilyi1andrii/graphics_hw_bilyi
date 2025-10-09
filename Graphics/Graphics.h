@@ -7,15 +7,14 @@
 #include "Shaders.h"
 #include <WICTextureLoader.h>
 #include "Camera.h"
-#include "Model.h"
+#include "GameObject.h"
 
 class Graphics {
 public:
     bool Initialize(HWND hwnd, int width, int height);
     void RenderFrame();
     Camera camera;
-    Model model;
-    // Model model2;
+    GameObject gameObject;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -42,7 +41,6 @@ private:
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState;
 
     Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerState;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> myTexture;
 
     int windowHeight = 0;
     int windowWidth = 0;

@@ -20,13 +20,17 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/Camera.cpp
         Helpers/Timer.cpp
         Graphics/Model.cpp
-        Graphics/Default.cpp
+        Graphics/MotionObj.cpp
+        Graphics/Mesh.cpp
+        Graphics/GameObject.cpp
+        Graphics/Color.cpp
+        Graphics/Texture.cpp
 )
 
-
+# DirectXTK Setup
 set(DIRECTXTK_ROOT "${CMAKE_SOURCE_DIR}/external/DirectXTK")
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-        "${DIRECTXTK_ROOT}/Includes"
+        "${DIRECTXTK_ROOT}/include"
         "${CMAKE_SOURCE_DIR}/Graphics"
         "${CMAKE_SOURCE_DIR}/Keyboard"
         "${CMAKE_SOURCE_DIR}/Mouse"
@@ -45,13 +49,36 @@ if (NOT CMAKE_BUILD_TYPE)
 endif ()
 set(DXTK_CFG "${CMAKE_BUILD_TYPE}")
 
-set(DXTK_LIB "${DIRECTXTK_ROOT}/Libs/${DXTK_ARCH}/${DXTK_CFG}/DirectXTK.lib")
+set(DXTK_LIB "${DIRECTXTK_ROOT}/lib/${DXTK_ARCH}/${DXTK_CFG}/DirectXTK.lib")
+
+# Assimp Setup
+set(ASSIMP_ROOT "${CMAKE_CURRENT_LIST_DIR}/external/assimp")
+
+add_library(assimp::assimp SHARED IMPORTED)
+
+set_target_properties(assimp::assimp PROPERTIES
+        IMPORTED_IMPLIB "${ASSIMP_ROOT}/lib/x64/assimp-vc143-mt.lib"
+        IMPORTED_LOCATION "${ASSIMP_ROOT}/bin/x64/assimp-vc143-mt.dll"
+        INTERFACE_INCLUDE_DIRECTORIES "${ASSIMP_ROOT}/include"
+)
+
+target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+        WIN32_LEAN_AND_MEAN
+        NOMINMAX
+)
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
         d3d11
         dxgi
         "${DXTK_LIB}"
         D3DCompiler
+        assimp::assimp
+)
+
+add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:assimp::assimp>"
+        "$<TARGET_FILE_DIR:${CMAKE_PROJECT_NAME}>"
 )
 
 set(SHADER_VS_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/vertexshader.hlsl)

@@ -13,6 +13,8 @@ class MotionObj {
 public:
     virtual ~MotionObj() = default;
 
+    MotionObj();
+
     const DX::XMVECTOR &GetPositionVector() const;
 
     const DX::XMFLOAT3 &GetPositionFloat3() const;
