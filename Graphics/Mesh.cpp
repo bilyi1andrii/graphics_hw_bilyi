@@ -23,9 +23,9 @@ Mesh::Mesh(const Mesh &mesh) {
 void Mesh::Draw() {
     UINT offset = 0;
 
-    for (int i = 0; i < textures.size(); i++) {
-        if (textures[i].GetType() == aiTextureType::aiTextureType_DIFFUSE) {
-            deviceContext->PSSetShaderResources(0, 1, textures[i].GetTextureResourceViewAddress());
+    for (auto & texture : textures) {
+        if (texture.GetType() == aiTextureType::aiTextureType_DIFFUSE) {
+            deviceContext->PSSetShaderResources(0, 1, texture.GetTextureResourceViewAddress());
             break;
         }
     }

@@ -16,6 +16,8 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
     return true;
 }
 
+struct GroundCBData { DirectX::XMFLOAT2 uvScale; DirectX::XMFLOAT2 _pad; };
+
 void Graphics::RenderFrame() {
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
@@ -32,8 +34,62 @@ void Graphics::RenderFrame() {
 
     const auto VP = camera.GetViewMatrix() * camera.GetProjectionMatrix();
 
+    constantBuffer.data.mat = XMMatrixTranspose(VP); // remove Transpose if row_major in HLSL
+    constantBuffer.ApplyChanges();
+    deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
+
+    auto submitGridWave = [&](const GameObject &go,
+                              const std::vector<BatchKey> &keys,
+                              int rows, int cols,
+                              float spacingX, float spacingZ,
+                              float waveAmplitude, float waveFrequency,
+                              bool center = true) {
+        using namespace DirectX;
+
+        const XMMATRIX base = go.GetWorldMatrix();
+
+        const float cx = center ? (cols - 1) * 0.5f : 0.0f;
+        const float cz = center ? (rows - 1) * 0.5f : 0.0f;
+
+        for (int r = 0; r < rows; ++r) {
+            for (int c = 0; c < cols; ++c) {
+                float x = (c - cx) * spacingX;
+                float z = (r - cz) * spacingZ;
+
+                // Add wave height or other patterns
+                float y = sinf((r * cols + c) * waveFrequency) * waveAmplitude;
+
+                XMMATRIX offset = XMMatrixTranslation(x, y, z);
+                XMMATRIX world = base * offset;
+
+                XMFLOAT4X4 worldT{};
+                XMStoreFloat4x4(&worldT, XMMatrixTranspose(world));
+                for (const auto &k: keys)
+                    geometry.AddInstance(k, worldT);
+            }
+        }
+    };
+    submitGridWave(amogus, amogusKeys, 100, 10, 2.5f, 2.6f, 0.5f, 0.4f);
+
+    GroundCBData data{ /*uvScale*/ {0.2f, 0.2f}, {0,0} };
+    D3D11_MAPPED_SUBRESOURCE map{};
+    deviceContext->Map(groundCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &map);
+    memcpy(map.pData, &data, sizeof(data));
+    deviceContext->Unmap(groundCB.Get(), 0);
+
+    // 2) Bind to VS slot b1 (PS doesn’t need it)
+    ID3D11Buffer* vsCBs[] = { constantBuffer.Get(), groundCB.Get() }; // b0, b1
+    deviceContext->VSSetConstantBuffers(0, 2, vsCBs);
+
+    if (hasGround) {
+        DirectX::XMFLOAT4X4 WT{};
+        DirectX::XMStoreFloat4x4(&WT,
+                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -1.0f, 0.0f)));
+        geometry.AddInstance(groundKey, WT);
+    }
     {
-        gameObject.Draw(VP);
+        // gameObject.Draw(VP);
+        geometry.RenderAll();
     }
     swapchain->Present(1, NULL);
 }
@@ -180,6 +236,24 @@ bool Graphics::InitializeShaders() {
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
 
+
+        {
+            "INSTANCEWORLD", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 0,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+        {
+            "INSTANCEWORLD", 1, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 16,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+        {
+            "INSTANCEWORLD", 2, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 32,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+        {
+            "INSTANCEWORLD", 3, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 48,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+
     };
 
     UINT numElements = ARRAYSIZE(layout);
@@ -190,6 +264,13 @@ bool Graphics::InitializeShaders() {
     if (!pixelshader.Initialize(device, L"../Shaders/shader_ps.cso"))
         return false;
 
+    if (!groundVS.Initialize(device, L"../Shaders/shader_vs_plane.cso", layout, numElements))
+        return false;
+
+    if (!groundPS.Initialize(device, L"../Shaders/shader_ps_plane.cso"))
+        return false;
+
+
     return true;
 }
 
@@ -198,13 +279,106 @@ bool Graphics::InitializeScene() {
         HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
 
-        const std::string filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
+        geometry.Initialize(device.Get(), deviceContext.Get());
 
-        if (!gameObject.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
+        std::string filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
+
+        if (!amogus.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
             return false;
 
+        // amogus.SetScale(2.5f, 2.5f, 2.5f);
+        amogus.SetPosition(0.0f, 0.0f, -10.0f);
 
-        camera.SetPosition(0.0f, 0.0f, -2.0f);
+        program_.vs = vertexshader.GetShader();
+        program_.ps = pixelshader.GetShader();
+        program_.il = vertexshader.GetInputLayout();
+
+        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program_);
+
+        // --- Ground geometry setup ---
+        struct GroundVertex {
+            DirectX::XMFLOAT3 pos;
+            DirectX::XMFLOAT2 uv;
+        };
+
+        const float size = 400.0f; // world size of your plane
+        GroundVertex groundVerts[4] = {
+            {{-size * 0.5f, 0.0f, -size * 0.5f}, {0.0f, 0.0f}},
+            {{+size * 0.5f, 0.0f, -size * 0.5f}, {1.0f, 0.0f}},
+            {{+size * 0.5f, 0.0f, +size * 0.5f}, {1.0f, 1.0f}},
+            {{-size * 0.5f, 0.0f, +size * 0.5f}, {0.0f, 1.0f}},
+        };
+        uint32_t groundIdx[6] = { 0,2,1, 0,3,2 };
+        groundIndexCount = 6;
+
+        // Vertex buffer
+        D3D11_BUFFER_DESC vbd = {};
+        vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        vbd.ByteWidth = sizeof(groundVerts);
+        vbd.Usage = D3D11_USAGE_IMMUTABLE;
+        D3D11_SUBRESOURCE_DATA vinit = {groundVerts};
+        device->CreateBuffer(&vbd, &vinit, groundVB.GetAddressOf());
+
+        // Index buffer
+        D3D11_BUFFER_DESC ibd = {};
+        ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
+        ibd.ByteWidth = sizeof(groundIdx);
+        ibd.Usage = D3D11_USAGE_IMMUTABLE;
+        D3D11_SUBRESOURCE_DATA iinit = {groundIdx};
+        device->CreateBuffer(&ibd, &iinit, groundIB.GetAddressOf());
+
+        Microsoft::WRL::ComPtr<ID3D11Resource> texResource;
+        hr = DirectX::CreateWICTextureFromFile(
+            device.Get(),
+            deviceContext.Get(),
+            L"../Data/Textures/close-up-marble-textured-tiles.jpg", // your texture path
+            texResource.GetAddressOf(),
+            groundSRV.GetAddressOf()
+        );
+        if (FAILED(hr)) {
+            ErrorLogger::Log("Failed to load ground texture.");
+        }
+
+
+        D3D11_BUFFER_DESC cbd{};
+        cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        cbd.ByteWidth = sizeof(GroundCBData);
+        cbd.Usage = D3D11_USAGE_DYNAMIC;
+        cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        device->CreateBuffer(&cbd, nullptr, groundCB.GetAddressOf());
+
+
+        groundProgram.vs = groundVS.GetShader();
+        groundProgram.ps = groundPS.GetShader();
+        groundProgram.il = groundVS.GetInputLayout();
+
+
+        groundKey = geometry.RegisterRaw(groundVB.Get(), groundIB.Get(), groundIndexCount,
+                                         groundSRV.Get(), &groundProgram);
+
+        hasGround = true;
+
+        // std::vector<BatchKey> archetypes = geometry.RegisterModel(gameObject.GetModel(), &program_);
+        // archetypes_.insert(archetypes_.begin(), archetypes.begin(), archetypes.end());
+
+        // if (archetypes_.empty()) {
+        //     ErrorLogger::Log("No archetypes produced.");
+        //     return false;
+        // }
+
+        // filePath = "../Data/Objects/Samples/orange_disktexture.fbx";
+
+        // if (!circle.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
+        //     return false;
+
+        // circle.SetScale(0.8f, 0.8f, 0.8f);
+        // circle.SetPosition(0.0f, 0.0f, 10.0f);
+
+        // circleKeys = geometry.RegisterModel(circle.GetModel(), &program_);
+        // archetypes_.insert(archetypes_.begin(), archetypes.begin(), archetypes.end());
+
+
+        camera.SetPosition(0.0f, 5.0f, -5.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
                                    1000.0f);
 

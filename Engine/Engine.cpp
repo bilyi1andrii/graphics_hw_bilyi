@@ -184,7 +184,9 @@ void Engine::Update() {
             }
         }
     }
-    gfx.gameObject.AdjustRotation(0.0f, 0.001f * dt, 0.0f);
+
+    // gfx.amogus.SetRotation(0.0f, DX::XM_PI, 0.0f);
+    // gfx.gameObject.AdjustRotation(0.0f, 0.001f * dt, 0.0f);
     // gfx.model.AdjustPosition(0.001f * dt, 0.001f * dt, 0.0f)
 
     const float cameraSpeed = 0.005f * dt;

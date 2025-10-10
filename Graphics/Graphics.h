@@ -8,6 +8,7 @@
 #include <WICTextureLoader.h>
 #include "Camera.h"
 #include "GameObject.h"
+#include "GeometrySystem.h"
 
 class Graphics {
 public:
@@ -15,6 +16,8 @@ public:
     void RenderFrame();
     Camera camera;
     GameObject gameObject;
+    GeometrySystem geometry;
+    GameObject amogus;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -44,6 +47,29 @@ private:
 
     int windowHeight = 0;
     int windowWidth = 0;
+    std::vector<BatchKey> archetypes_{};   // keep the keys returned by RegisterModel
+    ProgramHandle program_;
+
+    std::vector<BatchKey> amogusKeys; // all meshes of penguin
+
+    BatchKey groundKey;
+    ProgramHandle groundProgram;
+    bool hasGround = false;
+
+    VertexShader groundVS;
+    PixelShader groundPS;
+
+    UINT groundIndexCount = 0;
+
+    Microsoft::WRL::ComPtr<ID3D11Buffer> groundVB;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> groundIB;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> groundCB;
+
+
+
+
+
 
 };
 

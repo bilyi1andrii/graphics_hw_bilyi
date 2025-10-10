@@ -25,6 +25,8 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/GameObject.cpp
         Graphics/Color.cpp
         Graphics/Texture.cpp
+        Graphics/GeometrySystem.h
+        Graphics/GeometrySystem.cpp
 )
 
 # DirectXTK Setup
@@ -84,17 +86,28 @@ add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
 set(SHADER_VS_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/vertexshader.hlsl)
 set(SHADER_VS_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_vs.cso)
 
+set(SHADER_VS2_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/vertexshader_plane.hlsl)
+set(SHADER_VS2_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_vs_plane.cso)
+
 set(SHADER_PS_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/pixelshader.hlsl)
 set(SHADER_PS_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_ps.cso)
 
-set(SHADER_PS2_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/pixelshader2.hlsl)
-set(SHADER_PS2_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_ps2.cso)
+set(SHADER_PS2_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/pixelshader_plane.hlsl)
+set(SHADER_PS2_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_ps_plane.cso)
+
 
 
 add_custom_command(
         OUTPUT ${SHADER_VS_OUTPUT}
         COMMAND fxc.exe /T vs_5_0 /E main /Fo ${SHADER_VS_OUTPUT} ${SHADER_VS_SOURCE}
         DEPENDS ${SHADER_VS_SOURCE}
+        COMMENT "Compiling vertex shader"
+)
+
+add_custom_command(
+        OUTPUT ${SHADER_VS2_OUTPUT}
+        COMMAND fxc.exe /T vs_5_0 /E main /Fo ${SHADER_VS2_OUTPUT} ${SHADER_VS2_SOURCE}
+        DEPENDS ${SHADER_VS2_SOURCE}
         COMMENT "Compiling vertex shader"
 )
 
@@ -114,7 +127,9 @@ add_custom_command(
 
 add_custom_target(compile_shaders ALL DEPENDS ${SHADER_PS_OUTPUT}
         ${SHADER_VS_OUTPUT}
-        ${SHADER_PS2_OUTPUT})
+        ${SHADER_PS2_OUTPUT}
+        ${SHADER_VS2_OUTPUT}
+)
 
 
 add_dependencies(${CMAKE_PROJECT_NAME} compile_shaders)

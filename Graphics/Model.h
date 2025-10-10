@@ -15,6 +15,8 @@ public:
 
     void Draw(const DX::XMMATRIX &worldMatrix, const DX::XMMATRIX &viewProjectionMatrix);
 
+    const std::vector<Mesh>& Meshes() const;
+
     // UINT GetIndexBufferSize();
 
 private:

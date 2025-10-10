@@ -40,6 +40,16 @@ public:
 
     void AdjustRotation(const DX::XMFLOAT3 &rot) override;
 
+    const Model& GetModel() const { return model; }
+
+    void SetScale(float x, float y, float z);
+
+    void SetScale(const DirectX::XMFLOAT3 &in_scale);
+
+    void AdjustScale(float x, float y, float z);
+
+    DX::XMMATRIX GetWorldMatrix() const;
+
 private:
     Model model;
 
@@ -47,6 +57,8 @@ private:
 
 
     DX::XMMATRIX worldMatrix = DX::XMMatrixIdentity();
+
+    DirectX::XMFLOAT3 scale = {1.0f, 1.0f, 1.0f};
 };
 
 

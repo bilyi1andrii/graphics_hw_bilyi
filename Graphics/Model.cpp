@@ -34,6 +34,8 @@ void Model::Draw(const DX::XMMATRIX &worldMatrix, const DX::XMMATRIX &viewProjec
     }
 }
 
+const std::vector<Mesh>& Model::Meshes() const { return meshes; }
+
 
 bool Model::LoadModel(const std::string &filePath) {
     Assimp::Importer importer;

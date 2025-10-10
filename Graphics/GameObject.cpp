@@ -18,12 +18,36 @@ void GameObject::Draw(const DX::XMMATRIX &viewProjectionMatrix) {
 
 
 void GameObject::UpdateWorldMatrix() {
-    worldMatrix = DX::XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z) * DX::XMMatrixTranslation(
-                      pos.x, pos.y, pos.z);
+    DX::XMMATRIX scaleMat = DX::XMMatrixScaling(scale.x, scale.y, scale.z);
+    DX::XMMATRIX rotMat   = DX::XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z);
+    DX::XMMATRIX transMat = DX::XMMatrixTranslation(pos.x, pos.y, pos.z);
+
+    worldMatrix = scaleMat * rotMat * transMat;
 
     DX::XMMATRIX vecRotationMatrix = DX::XMMatrixRotationRollPitchYaw(0.0f, rot.y, 0.0f);
     vec_forward = XMVector3TransformCoord(DEFAULT_FORWARD_VECTOR, vecRotationMatrix);
     vec_right = XMVector3TransformCoord(DEFAULT_RIGHT_VECTOR, vecRotationMatrix);
+}
+
+DX::XMMATRIX GameObject::GetWorldMatrix() const {
+    return worldMatrix;
+}
+
+void GameObject::SetScale(float x, float y, float z) {
+    scale = {x, y, z};
+    UpdateWorldMatrix();
+}
+
+void GameObject::SetScale(const DirectX::XMFLOAT3& in_scale) {
+    scale = in_scale;
+    UpdateWorldMatrix();
+}
+
+void GameObject::AdjustScale(float x, float y, float z) {
+    scale.x += x;
+    scale.y += y;
+    scale.z += z;
+    UpdateWorldMatrix();
 }
 
 void GameObject::SetPosition(const DX::XMVECTOR &in_pos) {

@@ -14,13 +14,22 @@
 
 class Mesh {
 public:
-    Mesh(ID3D11Device * device, ID3D11DeviceContext * deviceContext, std::vector<Vertex> & vertices, std::vector<DWORD> & indices, std::vector<Texture> &textures);
-    Mesh(const Mesh & mesh);
+    Mesh(ID3D11Device *device, ID3D11DeviceContext *deviceContext, std::vector<Vertex> &vertices,
+         std::vector<DWORD> &indices, std::vector<Texture> &textures);
+
+    Mesh(const Mesh &mesh);
+
     void Draw();
+
+    ID3D11Buffer *GetVB() const { return vertexbuffer.Get(); }
+    ID3D11Buffer *GetIB() const { return indexbuffer.Get(); }
+    UINT GetIndexCount() const { return indexbuffer.IndexCount(); }
+    const std::vector<Texture> &GetTextures() const { return textures; }
+
 private:
     VertexBuffer<Vertex> vertexbuffer;
     IndexBuffer indexbuffer;
-    ID3D11DeviceContext * deviceContext;
+    ID3D11DeviceContext *deviceContext;
     std::vector<Texture> textures;
 };
 

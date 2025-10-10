@@ -1,0 +1,28 @@
+# final_v01.mtl
+
+newmtl all
+  Ka 1.000 1.000 1.000
+  Kd 1.000 1.000 1.000
+  Ks 0.000 0.000 0.000
+  Ns 1.000
+  d 1.000
+  illum 2
+  map_Kd all.png
+
+newmtl body
+  Ka 1.000 1.000 1.000
+  Kd 1.000 1.000 1.000
+  Ks 0.000 0.000 0.000
+  Ns 1.000
+  d 1.000
+  illum 2
+  map_Kd body.png
+
+newmtl head
+  Ka 1.000 1.000 1.000
+  Kd 1.000 1.000 1.000
+  Ks 0.000 0.000 0.000
+  Ns 1.000
+  d 1.000
+  illum 2
+  map_Kd head.png

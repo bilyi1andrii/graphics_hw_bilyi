@@ -18,6 +18,8 @@ enum class TextureStorageType {
 
 class Texture {
 public:
+    Texture() = default;
+
     Texture(ID3D11Device *device, const Color &color, aiTextureType type);
 
     Texture(ID3D11Device *device, const Color *colorData, UINT width, UINT height, aiTextureType type);
@@ -27,6 +29,11 @@ public:
     Texture(ID3D11Device * device, const uint8_t* pData, size_t size, aiTextureType type);
     //Generate texture of specific color data
     aiTextureType GetType();
+
+    void SetFromSRV(ID3D11ShaderResourceView* srv, aiTextureType in_type = aiTextureType_DIFFUSE) {
+        type = in_type;
+        textureView = srv; // ComPtr operator= does AddRef() under the hood
+    }
 
     ID3D11ShaderResourceView *GetTextureResourceView();
 
