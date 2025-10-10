@@ -47,7 +47,7 @@ public:
         return &stride;
     }
 
-    HRESULT Initialize(ID3D11Device *device, T *data, UINT in_vertexCount) {
+    HRESULT Initialize(ID3D11Device *device, const T *data, UINT in_vertexCount) {
         if (buffer.Get() != nullptr)
             buffer.Reset();
 

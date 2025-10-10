@@ -11,13 +11,10 @@ public:
                     ConstantBuffer<CB_VS_vertexshader> &cb_vs_vertexshader);
 
 
-    // void Draw(const DX::XMMATRIX &viewProjectionMatrix, UINT startIndex, UINT indexCount);
-
     void Draw(const DX::XMMATRIX &worldMatrix, const DX::XMMATRIX &viewProjectionMatrix);
 
     const std::vector<Mesh>& Meshes() const;
 
-    // UINT GetIndexBufferSize();
 
 private:
     std::vector<Mesh> meshes;
@@ -26,12 +23,12 @@ private:
     void ProcessNode(aiNode *node, const aiScene *scene);
     Mesh ProcessMesh(aiMesh *mesh, const aiScene *scene);
 
-    TextureStorageType DetermineTextureStorageType(const aiScene *pScene, aiMaterial *pMat, unsigned int index,
+    static TextureStorageType DetermineTextureStorageType(const aiScene *pScene, aiMaterial *pMat, unsigned int index,
                                                    aiTextureType textureType);
 
     std::vector<Texture> LoadMaterialTextures(aiMaterial* pMaterial, aiTextureType textureType, const aiScene* pScene);
 
-    int GetTextureIndex(aiString *pStr);
+    static int GetTextureIndex(aiString *pStr);
 
 
 
@@ -39,7 +36,7 @@ private:
     ID3D11Device *device = nullptr;
     ID3D11DeviceContext *deviceContext = nullptr;
     ConstantBuffer<CB_VS_vertexshader> *cb_vs_vertexshader = nullptr;
-    std::string directory = "";
+    std::string directory;
 
 
 };

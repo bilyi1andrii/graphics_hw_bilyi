@@ -16,7 +16,10 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
     return true;
 }
 
-struct GroundCBData { DirectX::XMFLOAT2 uvScale; DirectX::XMFLOAT2 _pad; };
+struct GroundCBData {
+    DirectX::XMFLOAT2 uvScale;
+    DirectX::XMFLOAT2 _pad;
+};
 
 void Graphics::RenderFrame() {
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -69,17 +72,7 @@ void Graphics::RenderFrame() {
             }
         }
     };
-    submitGridWave(amogus, amogusKeys, 100, 10, 2.5f, 2.6f, 0.5f, 0.4f);
-
-    GroundCBData data{ /*uvScale*/ {0.2f, 0.2f}, {0,0} };
-    D3D11_MAPPED_SUBRESOURCE map{};
-    deviceContext->Map(groundCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &map);
-    memcpy(map.pData, &data, sizeof(data));
-    deviceContext->Unmap(groundCB.Get(), 0);
-
-    // 2) Bind to VS slot b1 (PS doesn’t need it)
-    ID3D11Buffer* vsCBs[] = { constantBuffer.Get(), groundCB.Get() }; // b0, b1
-    deviceContext->VSSetConstantBuffers(0, 2, vsCBs);
+    submitGridWave(cube, cubeKeys, 100, 10, 2.5f, 2.6f, 0.5f, 0.4f);
 
     if (hasGround) {
         DirectX::XMFLOAT4X4 WT{};
@@ -88,7 +81,6 @@ void Graphics::RenderFrame() {
         geometry.AddInstance(groundKey, WT);
     }
     {
-        // gameObject.Draw(VP);
         geometry.RenderAll();
     }
     swapchain->Present(1, NULL);
@@ -264,13 +256,29 @@ bool Graphics::InitializeShaders() {
     if (!pixelshader.Initialize(device, L"../Shaders/shader_ps.cso"))
         return false;
 
-    if (!groundVS.Initialize(device, L"../Shaders/shader_vs_plane.cso", layout, numElements))
+    program_.vs = vertexshader.GetShader();
+    program_.ps = pixelshader.GetShader();
+    program_.il = vertexshader.GetInputLayout();
+
+    D3D11_INPUT_ELEMENT_DESC layoutNoInst[] = {
+        {
+            "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
+        {
+            "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
+    };
+
+    numElements = ARRAYSIZE(layoutNoInst);
+
+    if (!vertexshader_not_inst.Initialize(device, L"../Shaders/shader_vs_not_instanced.cso", layoutNoInst, numElements))
         return false;
 
-    if (!groundPS.Initialize(device, L"../Shaders/shader_ps_plane.cso"))
-        return false;
-
-
+    programNotInstanced.vs = vertexshader_not_inst.GetShader();
+    programNotInstanced.ps = pixelshader.GetShader();
+    programNotInstanced.il = vertexshader_not_inst.GetInputLayout();
     return true;
 }
 
@@ -283,99 +291,36 @@ bool Graphics::InitializeScene() {
 
         std::string filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
 
-        if (!amogus.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
+        if (!cube.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
             return false;
 
         // amogus.SetScale(2.5f, 2.5f, 2.5f);
-        amogus.SetPosition(0.0f, 0.0f, -10.0f);
+        cube.SetPosition(0.0f, 0.0f, -10.0f);
 
-        program_.vs = vertexshader.GetShader();
-        program_.ps = pixelshader.GetShader();
-        program_.il = vertexshader.GetInputLayout();
 
-        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program_);
+        cubeKeys = geometry.RegisterModel(cube.GetModel(), &program_);
 
-        // --- Ground geometry setup ---
-        struct GroundVertex {
-            DirectX::XMFLOAT3 pos;
-            DirectX::XMFLOAT2 uv;
-        };
 
-        const float size = 400.0f; // world size of your plane
-        GroundVertex groundVerts[4] = {
-            {{-size * 0.5f, 0.0f, -size * 0.5f}, {0.0f, 0.0f}},
-            {{+size * 0.5f, 0.0f, -size * 0.5f}, {1.0f, 0.0f}},
-            {{+size * 0.5f, 0.0f, +size * 0.5f}, {1.0f, 1.0f}},
-            {{-size * 0.5f, 0.0f, +size * 0.5f}, {0.0f, 1.0f}},
-        };
-        uint32_t groundIdx[6] = { 0,2,1, 0,3,2 };
-        groundIndexCount = 6;
-
-        // Vertex buffer
-        D3D11_BUFFER_DESC vbd = {};
-        vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-        vbd.ByteWidth = sizeof(groundVerts);
-        vbd.Usage = D3D11_USAGE_IMMUTABLE;
-        D3D11_SUBRESOURCE_DATA vinit = {groundVerts};
-        device->CreateBuffer(&vbd, &vinit, groundVB.GetAddressOf());
-
-        // Index buffer
-        D3D11_BUFFER_DESC ibd = {};
-        ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
-        ibd.ByteWidth = sizeof(groundIdx);
-        ibd.Usage = D3D11_USAGE_IMMUTABLE;
-        D3D11_SUBRESOURCE_DATA iinit = {groundIdx};
-        device->CreateBuffer(&ibd, &iinit, groundIB.GetAddressOf());
-
-        Microsoft::WRL::ComPtr<ID3D11Resource> texResource;
+        Microsoft::WRL::ComPtr<ID3D11Resource> texRes;
         hr = DirectX::CreateWICTextureFromFile(
-            device.Get(),
-            deviceContext.Get(),
-            L"../Data/Textures/close-up-marble-textured-tiles.jpg", // your texture path
-            texResource.GetAddressOf(),
-            groundSRV.GetAddressOf()
-        );
-        if (FAILED(hr)) {
-            ErrorLogger::Log("Failed to load ground texture.");
-        }
+            device.Get(), deviceContext.Get(),
+            L"../Data/Textures/close-up-marble-textured-tiles.jpg",
+            texRes.GetAddressOf(), groundSRV.GetAddressOf());
 
+        COM_ERROR_IF_FAILED(hr, "Failed to load plane texture");
+        // Build a 400×400 plane with strong tiling baked in
+        MeshCPU planeMesh = ProceduralMesh::Plane(/*sizeX*/400.0f, /*sizeZ*/400.0f,
+                                                           /*tileU*/40.0f, /*tileV*/40.0f);
+
+        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get(), &program_);
+        hasGround = true;
 
         D3D11_BUFFER_DESC cbd{};
         cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-        cbd.ByteWidth = sizeof(GroundCBData);
+        cbd.ByteWidth = sizeof(DirectX::XMFLOAT4X4);
         cbd.Usage = D3D11_USAGE_DYNAMIC;
         cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-        device->CreateBuffer(&cbd, nullptr, groundCB.GetAddressOf());
-
-
-        groundProgram.vs = groundVS.GetShader();
-        groundProgram.ps = groundPS.GetShader();
-        groundProgram.il = groundVS.GetInputLayout();
-
-
-        groundKey = geometry.RegisterRaw(groundVB.Get(), groundIB.Get(), groundIndexCount,
-                                         groundSRV.Get(), &groundProgram);
-
-        hasGround = true;
-
-        // std::vector<BatchKey> archetypes = geometry.RegisterModel(gameObject.GetModel(), &program_);
-        // archetypes_.insert(archetypes_.begin(), archetypes.begin(), archetypes.end());
-
-        // if (archetypes_.empty()) {
-        //     ErrorLogger::Log("No archetypes produced.");
-        //     return false;
-        // }
-
-        // filePath = "../Data/Objects/Samples/orange_disktexture.fbx";
-
-        // if (!circle.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
-        //     return false;
-
-        // circle.SetScale(0.8f, 0.8f, 0.8f);
-        // circle.SetPosition(0.0f, 0.0f, 10.0f);
-
-        // circleKeys = geometry.RegisterModel(circle.GetModel(), &program_);
-        // archetypes_.insert(archetypes_.begin(), archetypes.begin(), archetypes.end());
+        device->CreateBuffer(&cbd, nullptr, geometry.objectCB.GetAddressOf());
 
 
         camera.SetPosition(0.0f, 5.0f, -5.0f);

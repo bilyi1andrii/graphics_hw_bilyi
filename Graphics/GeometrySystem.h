@@ -21,14 +21,14 @@ struct Material {
 };
 
 struct MeshGpu {
-    ID3D11Buffer *vb = nullptr;
-    ID3D11Buffer *ib = nullptr;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> vb;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> ib;
     UINT indexCount = 0;
 };
 
 struct MeshCPU {
-    std::vector<Vertex> vertices; // or your common vertex type
-    std::vector<uint32_t> indices;
+    std::vector<Vertex> vertices;
+    std::vector<DWORD> indices;
 };
 
 namespace ProceduralMesh {
@@ -49,14 +49,15 @@ struct BatchKey {
 
 
 struct InstanceData {
-    DirectX::XMFLOAT4X4 world; // row_major in HLSL or transpose on CPU
-    // optional: float4 tint;
+    DirectX::XMFLOAT4X4 world;
 };
 
 struct BatchBucket {
     BatchKey key;
-    std::vector<InstanceData> instances; // CPU list for this frame
+    std::vector<InstanceData> instances;
 };
+
+enum class RenderMode { Instanced, NonInstanced };
 
 class GeometrySystem {
 public:
@@ -64,12 +65,11 @@ public:
 
     std::vector<BatchKey> RegisterModel(const Model &model, ProgramHandle *prog);
 
-    BatchKey RegisterRaw(ID3D11Buffer *vb, ID3D11Buffer *ib, UINT indexCount,
-                         ID3D11ShaderResourceView *albedoSRV, ProgramHandle *prog);
-
     void AddInstance(const BatchKey &key, const DX::XMFLOAT4X4 &world);
 
-    void RenderAll();
+    void RenderAll(RenderMode mode = RenderMode::Instanced);
+
+    Microsoft::WRL::ComPtr<ID3D11Buffer> objectCB;
 
     BatchKey RegisterCPU(
         ID3D11Device *device,
@@ -91,6 +91,7 @@ private:
 
     std::vector<std::unique_ptr<MeshGpu> > meshPool_;
     std::vector<std::unique_ptr<Material> > materialPool_;
+
 };
 
 #endif //MY_ENGINE_GEOMETRYSYSTEM_H

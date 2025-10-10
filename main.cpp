@@ -14,8 +14,10 @@ int APIENTRY wWinMain(HINSTANCE hIstance,
     Engine engine;
     if (engine.Initialize(hIstance, "Title", "MyWindowClass", 800, 600)) {
         while (engine.ProcessMessages() == true) {
+            engine.frameTimer.Restart();
             engine.Update();
             engine.RenderFrame();
+            double ms = engine.frameTimer.GetMilisecondsElapsed();
         }
     }
 

@@ -3,7 +3,6 @@
 bool GeometrySystem::Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx) {
     device = dev;
     context = ctx;
-    // Create a small instance buffer now; grow later if needed
     instanceCapacity = 256;
     D3D11_BUFFER_DESC bd = {};
     bd.Usage = D3D11_USAGE_DYNAMIC;
@@ -25,7 +24,6 @@ static ID3D11ShaderResourceView *FindDiffuseSRV(Material &mat) {
 
 void GeometrySystem::EnsureInstanceBufferCapacity(UINT N) {
     if (N <= instanceCapacity) return;
-    // grow (e.g., double)
     instanceCapacity = std::max(N, instanceCapacity * 2);
     D3D11_BUFFER_DESC bd = {};
     bd.Usage = D3D11_USAGE_DYNAMIC;
@@ -63,27 +61,44 @@ std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model, ProgramH
     return out;
 }
 
-BatchKey GeometrySystem::RegisterRaw(ID3D11Buffer *vb, ID3D11Buffer *ib, UINT indexCount,
-                                     ID3D11ShaderResourceView *albedoSRV, ProgramHandle *prog) {
+BatchKey GeometrySystem::RegisterCPU(
+    ID3D11Device* in_device,
+    const MeshCPU& mesh,
+    ID3D11ShaderResourceView* albedoSRV,
+    ProgramHandle* prog)
+{
     auto mg = std::make_unique<MeshGpu>();
-    mg->vb = vb;
-    mg->ib = ib;
-    mg->indexCount = indexCount;
 
+    // Build with wrappers (type-safe), then store raw buffers into MeshGpu's ComPtrs
+    VertexBuffer<Vertex> tmpVB;
+    tmpVB.Initialize(in_device, mesh.vertices.data(),
+                     static_cast<UINT>(mesh.vertices.size()));
+
+    IndexBuffer tmpIB;
+    tmpIB.Initialize(in_device, mesh.indices.data(),
+                     static_cast<UINT>(mesh.indices.size()));
+
+    // Transfer underlying buffers (ComPtr takes its own ref)
+    mg->vb = tmpVB.Get();
+    mg->ib = tmpIB.Get();
+    mg->indexCount = tmpIB.IndexCount();
+
+    // Minimal material
     auto mat = std::make_unique<Material>();
-    // Make a minimal material with a single diffuse SRV
-    // (adapt to your Texture wrapper)
     Texture t;
-    t.SetFromSRV(albedoSRV); // <-- implement this to wrap SRV + aiTextureType_DIFFUSE
+    t.SetFromSRV(albedoSRV);
     mat->textures.push_back(t);
 
-    MeshGpu *mgPtr = mg.get();
-    Material *matPtr = mat.get();
     meshPool_.push_back(std::move(mg));
     materialPool_.push_back(std::move(mat));
 
-    return BatchKey{*prog, mgPtr, matPtr};
+    MeshGpu*  mgPtr  = meshPool_.back().get();
+    Material* matPtr = materialPool_.back().get();
+
+
+    return BatchKey{ *prog, mgPtr, matPtr };
 }
+
 
 
 void GeometrySystem::AddInstance(const BatchKey &key, const DirectX::XMFLOAT4X4 &world) {
@@ -101,7 +116,7 @@ void GeometrySystem::AddInstance(const BatchKey &key, const DirectX::XMFLOAT4X4 
 }
 
 
-void GeometrySystem::RenderAll() {
+void GeometrySystem::RenderAll(RenderMode render_mode) {
     // 1) Optional: sort buckets for optimal batching (program→mesh→material)
     // 2) Bind sampler once (you already do this in Graphics)
     // 3) For each bucket:
@@ -121,9 +136,9 @@ void GeometrySystem::RenderAll() {
 
         UINT strides[2] = {sizeof(Vertex), sizeof(InstanceData)};
         UINT offsets[2] = {0, 0};
-        ID3D11Buffer *vbs[2] = {b.key.mesh->vb, instanceBuffer.Get()};
+        ID3D11Buffer *vbs[2] = {b.key.mesh->vb.Get(), instanceBuffer.Get()};
         context->IASetVertexBuffers(0, 2, vbs, strides, offsets);
-        context->IASetIndexBuffer(b.key.mesh->ib, DXGI_FORMAT_R32_UINT, 0);
+        context->IASetIndexBuffer(b.key.mesh->ib.Get(), DXGI_FORMAT_R32_UINT, 0);
 
         // VS/PS program
         context->VSSetShader(b.key.program.vs, nullptr, 0);

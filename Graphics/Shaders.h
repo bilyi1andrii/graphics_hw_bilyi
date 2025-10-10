@@ -26,7 +26,7 @@ private:
 
 class PixelShader {
 public:
-    bool Initialize(Microsoft::WRL::ComPtr<ID3D11Device> &device, std::wstring shaderpath);
+    bool Initialize(Microsoft::WRL::ComPtr<ID3D11Device> &device, const std::wstring& shaderpath);
 
     ID3D11PixelShader *GetShader();
 

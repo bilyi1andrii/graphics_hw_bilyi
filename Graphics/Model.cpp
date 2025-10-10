@@ -149,13 +149,14 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
                 pMaterial->Get(AI_MATKEY_COLOR_DIFFUSE, aiColor);
                 if (aiColor.IsBlack()) //If color = black, just use grey
                 {
-                    materialTextures.push_back(Texture(device, Colors::UnloadedTextureColor, in_textureType));
+                    materialTextures.emplace_back(device, Colors::UnloadedTextureColor, in_textureType);
                     return materialTextures;
                 }
-                materialTextures.push_back(Texture(device,
+                materialTextures.emplace_back(device,
                                                    Color(aiColor.r * 255, aiColor.g * 255, aiColor.b * 255),
-                                                   in_textureType));
+                                                   in_textureType);
                 return materialTextures;
+            default: ;
         }
     } else {
         for (UINT i = 0; i < textureCount; i++) {
@@ -187,12 +188,13 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
                     materialTextures.push_back(diskTexture);
                     break;
                 }
+                default: ;
             }
         }
     }
     if (materialTextures.empty()) {
-        materialTextures.push_back(Texture(device, Colors::UnhandledTextureColor,
-                                           aiTextureType::aiTextureType_DIFFUSE));
+        materialTextures.emplace_back(device, Colors::UnhandledTextureColor,
+                                           aiTextureType::aiTextureType_DIFFUSE);
     }
     return materialTextures;
 }

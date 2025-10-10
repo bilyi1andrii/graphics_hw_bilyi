@@ -20,12 +20,18 @@ public:
 
     LRESULT WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
+    Timer frameTimer;
+    bool vsync = false;       // choose one and KEEP IT THE SAME for both tests
+    // logging
+    std::vector<double> frameTimesMs;
+    std::vector<double> frameTimesMs_NoInstancing;
 private:
     Timer timer;
     RenderWindow render_window;
     KeyboardClass keyboard;
     MouseClass mouse;
     Graphics gfx;
+
 };
 
 #endif //D3D11_TUTORIAL_ENGINE_H

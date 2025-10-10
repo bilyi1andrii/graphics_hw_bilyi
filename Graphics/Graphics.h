@@ -15,9 +15,9 @@ public:
     bool Initialize(HWND hwnd, int width, int height);
     void RenderFrame();
     Camera camera;
-    GameObject gameObject;
+    // GameObject gameObject;
     GeometrySystem geometry;
-    GameObject amogus;
+    GameObject cube;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -31,10 +31,7 @@ private:
 
     VertexShader vertexshader;
     PixelShader pixelshader;
-    // PixelShader pixelshader2;
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
-
-
 
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depthStencilView;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthStencilBuffer;
@@ -47,29 +44,19 @@ private:
 
     int windowHeight = 0;
     int windowWidth = 0;
-    std::vector<BatchKey> archetypes_{};   // keep the keys returned by RegisterModel
+    // std::vector<BatchKey> archetypes_{};   // keep the keys returned by RegisterModel
     ProgramHandle program_;
 
-    std::vector<BatchKey> amogusKeys; // all meshes of penguin
+    std::vector<BatchKey> cubeKeys; // all meshes of penguin
 
-    BatchKey groundKey;
-    ProgramHandle groundProgram;
+    BatchKey groundKey{};
     bool hasGround = false;
 
-    VertexShader groundVS;
-    PixelShader groundPS;
-
-    UINT groundIndexCount = 0;
-
-    Microsoft::WRL::ComPtr<ID3D11Buffer> groundVB;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> groundIB;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> groundCB;
 
+    VertexShader vertexshader_not_inst;
 
-
-
-
+    ProgramHandle programNotInstanced;
 
 };
 

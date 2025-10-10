@@ -26,8 +26,7 @@ Texture::Texture(ID3D11Device *device, const std::string &filePath, aiTextureTyp
     if (FAILED(hr)) {
         Initialize1x1ColorTexture(device, Colors::UnloadedTextureColor, type);
     }
-    return;
-}
+    }
 
 Texture::Texture(ID3D11Device *device, const uint8_t *pData, size_t size, aiTextureType in_type) {
     type = in_type;

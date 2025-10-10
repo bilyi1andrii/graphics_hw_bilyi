@@ -27,6 +27,7 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/Texture.cpp
         Graphics/GeometrySystem.h
         Graphics/GeometrySystem.cpp
+        Graphics/ProceduralMesh.cpp
 )
 
 # DirectXTK Setup
@@ -86,14 +87,12 @@ add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
 set(SHADER_VS_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/vertexshader.hlsl)
 set(SHADER_VS_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_vs.cso)
 
-set(SHADER_VS2_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/vertexshader_plane.hlsl)
-set(SHADER_VS2_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_vs_plane.cso)
+set(SHADER_VS2_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/vertexshader_not_instanced.hlsl)
+set(SHADER_VS2_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_vs_not_instanced.cso)
 
 set(SHADER_PS_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/pixelshader.hlsl)
 set(SHADER_PS_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_ps.cso)
 
-set(SHADER_PS2_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/pixelshader_plane.hlsl)
-set(SHADER_PS2_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_ps_plane.cso)
 
 
 
@@ -116,13 +115,6 @@ add_custom_command(
         COMMAND fxc.exe /T ps_5_0 /E main /Fo ${SHADER_PS_OUTPUT} ${SHADER_PS_SOURCE}
         DEPENDS ${SHADER_PS_SOURCE}
         COMMENT "Compiling pixel shader"
-)
-
-add_custom_command(
-        OUTPUT ${SHADER_PS2_OUTPUT}
-        COMMAND fxc.exe /T ps_5_0 /E main /Fo ${SHADER_PS2_OUTPUT} ${SHADER_PS2_SOURCE}
-        DEPENDS ${SHADER_PS2_SOURCE}
-        COMMENT "Compiling pixel shader2"
 )
 
 add_custom_target(compile_shaders ALL DEPENDS ${SHADER_PS_OUTPUT}
