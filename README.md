@@ -7,7 +7,7 @@
 - Choose your favourite IDE (CLion preferably)
 - Clone repo
 ```
-git clone -b hw1 https://github.com/bilyi1andrii/graphics_hw_bilyi.git
+git clone -b hw2 https://github.com/bilyi1andrii/graphics_hw_bilyi.git
 ```
 - Set Visual Studio Toolchain
 - Build using CMake (Shaders are compiled automatically)
@@ -33,8 +33,9 @@ Reference: https://www.youtube.com/watch?v=gQIG77PfLgo&list=PLcacUGyBsOIBlGyQQWz
 - Huge plane is generated using wrapping (tiling effect). The creation is defined in `ProceduralMesh` and later drawn in a single call.
 - Objects and Textures are stored in Data folder.
 - There is a new library in external folder `Assimp`
-- The performance tests were done using std::chrono library, results were saved into .csv files and later plotted
-
+- The performance tests were done using std::chrono library, results were saved into .csv files and later plotted. vsync was turned off during tests
+- You can switch **between instanced and not instanced** using keyword `I`;
+- Sampler is trillinear for all color textures.
 ### Results
 The performance check was done without large 3d model using minecraft cubes (they have appropriate texture) and are relatively simple, which makes them the best for this task.
 

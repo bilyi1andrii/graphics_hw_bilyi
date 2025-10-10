@@ -81,7 +81,7 @@ void Graphics::RenderFrame(RenderMode mode) {
     {
         geometry.RenderAll(mode);
     }
-    swapchain->Present(0, NULL);
+    swapchain->Present(1, NULL);
 }
 
 bool Graphics::InitializeDirectX(HWND hwnd) {
