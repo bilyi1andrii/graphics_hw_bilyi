@@ -42,7 +42,7 @@ ID3D11InputLayout *VertexShader::GetInputLayout() {
     return inputLayout.Get();
 }
 
-bool PixelShader::Initialize(Microsoft::WRL::ComPtr<ID3D11Device> &device, const std::wstring& shaderpath) {
+bool PixelShader::Initialize(Microsoft::WRL::ComPtr<ID3D11Device> &device, const std::wstring &shaderpath) {
     HRESULT hr = D3DReadFileToBlob(shaderpath.c_str(), shader_buffer.GetAddressOf());
     if (FAILED(hr)) {
         std::wstring errorMsg = L"Failed to load shader: ";

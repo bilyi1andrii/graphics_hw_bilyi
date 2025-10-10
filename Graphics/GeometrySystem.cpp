@@ -10,6 +10,14 @@ bool GeometrySystem::Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx) {
     bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     HRESULT hr = device->CreateBuffer(&bd, nullptr, instanceBuffer.GetAddressOf());
+
+
+    D3D11_BUFFER_DESC cbd{};
+    cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    cbd.ByteWidth = sizeof(DirectX::XMFLOAT4X4);
+    cbd.Usage = D3D11_USAGE_DYNAMIC;
+    cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&cbd, nullptr, objectCB.GetAddressOf());
     return SUCCEEDED(hr);
 }
 
@@ -40,17 +48,14 @@ std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model, ProgramH
     out.reserve(ms.size());
 
     for (const auto &m: ms) {
-        // Wrap mesh GPU resources (no copy, just pointers)
         auto mg = std::make_unique<MeshGpu>();
         mg->vb = m.GetVB();
         mg->ib = m.GetIB();
         mg->indexCount = m.GetIndexCount();
 
-        // Build material (copy textures so we have a stable owner)
         auto mat = std::make_unique<Material>();
-        mat->textures = m.GetTextures(); // copies ComPtrs (cheap)
+        mat->textures = m.GetTextures();
 
-        // Keep them in pools so pointers stay valid
         MeshGpu *mgPtr = mg.get();
         Material *matPtr = mat.get();
         meshPool_.push_back(std::move(mg));
@@ -62,14 +67,12 @@ std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model, ProgramH
 }
 
 BatchKey GeometrySystem::RegisterCPU(
-    ID3D11Device* in_device,
-    const MeshCPU& mesh,
-    ID3D11ShaderResourceView* albedoSRV,
-    ProgramHandle* prog)
-{
+    ID3D11Device *in_device,
+    const MeshCPU &mesh,
+    ID3D11ShaderResourceView *albedoSRV,
+    ProgramHandle *prog) {
     auto mg = std::make_unique<MeshGpu>();
 
-    // Build with wrappers (type-safe), then store raw buffers into MeshGpu's ComPtrs
     VertexBuffer<Vertex> tmpVB;
     tmpVB.Initialize(in_device, mesh.vertices.data(),
                      static_cast<UINT>(mesh.vertices.size()));
@@ -78,12 +81,10 @@ BatchKey GeometrySystem::RegisterCPU(
     tmpIB.Initialize(in_device, mesh.indices.data(),
                      static_cast<UINT>(mesh.indices.size()));
 
-    // Transfer underlying buffers (ComPtr takes its own ref)
     mg->vb = tmpVB.Get();
     mg->ib = tmpIB.Get();
     mg->indexCount = tmpIB.IndexCount();
 
-    // Minimal material
     auto mat = std::make_unique<Material>();
     Texture t;
     t.SetFromSRV(albedoSRV);
@@ -92,13 +93,12 @@ BatchKey GeometrySystem::RegisterCPU(
     meshPool_.push_back(std::move(mg));
     materialPool_.push_back(std::move(mat));
 
-    MeshGpu*  mgPtr  = meshPool_.back().get();
-    Material* matPtr = materialPool_.back().get();
+    MeshGpu *mgPtr = meshPool_.back().get();
+    Material *matPtr = materialPool_.back().get();
 
 
-    return BatchKey{ *prog, mgPtr, matPtr };
+    return BatchKey{*prog, mgPtr, matPtr};
 }
-
 
 
 void GeometrySystem::AddInstance(const BatchKey &key, const DirectX::XMFLOAT4X4 &world) {
@@ -116,51 +116,68 @@ void GeometrySystem::AddInstance(const BatchKey &key, const DirectX::XMFLOAT4X4 
 }
 
 
-void GeometrySystem::RenderAll(RenderMode render_mode) {
-    // 1) Optional: sort buckets for optimal batching (program→mesh→material)
-    // 2) Bind sampler once (you already do this in Graphics)
-    // 3) For each bucket:
-    for (auto &b: buckets) {
-        const auto instCount = static_cast<UINT>(b.instances.size());
-        if (instCount == 0) continue;
+void GeometrySystem::RenderAll(RenderMode mode) {
+    for (auto &bucket: buckets) {
+        auto &key = bucket.key;
 
-        // Update per-draw constants (e.g., viewProj, maybe material factors)
-        // Your existing CB_VS_vertexshader: set VP; world per-instance
+        const ProgramHandle &prog = (mode == RenderMode::Instanced)
+                                        ? bucket.key.program // instanced path uses the per-bucket program
+                                        : nonInstancedProgram_; // non-instanced path uses the injected program
 
-        // Upload instance buffer
-        EnsureInstanceBufferCapacity(instCount);
-        D3D11_MAPPED_SUBRESOURCE map{};
-        context->Map(instanceBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &map);
-        memcpy(map.pData, b.instances.data(), sizeof(InstanceData) * instCount);
-        context->Unmap(instanceBuffer.Get(), 0);
+        context->IASetInputLayout(prog.il);
+        context->VSSetShader(prog.vs, nullptr, 0);
+        context->PSSetShader(bucket.key.program.ps, nullptr, 0);
 
-        UINT strides[2] = {sizeof(Vertex), sizeof(InstanceData)};
-        UINT offsets[2] = {0, 0};
-        ID3D11Buffer *vbs[2] = {b.key.mesh->vb.Get(), instanceBuffer.Get()};
-        context->IASetVertexBuffers(0, 2, vbs, strides, offsets);
-        context->IASetIndexBuffer(b.key.mesh->ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+        const UINT stride = sizeof(Vertex);
+        const UINT offset = 0;
+        ID3D11Buffer *vb = key.mesh->vb.Get();
+        context->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
+        context->IASetIndexBuffer(key.mesh->ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-        // VS/PS program
-        context->VSSetShader(b.key.program.vs, nullptr, 0);
-        context->IASetInputLayout(b.key.program.il);
-        context->PSSetShader(b.key.program.ps, nullptr, 0);
-
-        {
-            ID3D11ShaderResourceView *srv0 = FindDiffuseSRV(*b.key.material);
-            if (srv0) {
-                context->PSSetShaderResources(0, 1, &srv0);
-            } else {
-                // Optional: unbind to avoid using a previous SRV
-                ID3D11ShaderResourceView *nullSRV = nullptr;
-                context->PSSetShaderResources(0, 1, &nullSRV);
-            }
+        ID3D11ShaderResourceView *srv0 = FindDiffuseSRV(*bucket.key.material);
+        if (srv0) {
+            context->PSSetShaderResources(0, 1, &srv0);
+        } else {
+            ID3D11ShaderResourceView *nullSRV = nullptr;
+            context->PSSetShaderResources(0, 1, &nullSRV);
         }
 
+        if (mode == RenderMode::Instanced) {
+            EnsureInstanceBufferCapacity((UINT) bucket.instances.size());
+            D3D11_MAPPED_SUBRESOURCE map{};
+            context->Map(instanceBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &map);
+            memcpy(map.pData, bucket.instances.data(),
+                   bucket.instances.size() * sizeof(InstanceData));
+            context->Unmap(instanceBuffer.Get(), 0);
 
-        // Draw instanced
-        context->DrawIndexedInstanced(b.key.mesh->indexCount, instCount, 0, 0, 0);
+            UINT instStride = sizeof(InstanceData);
+            UINT instOffset = 0;
+            ID3D11Buffer *instVB = instanceBuffer.Get();
+            context->IASetVertexBuffers(1, 1, &instVB, &instStride, &instOffset);
+
+            context->DrawIndexedInstanced(
+                key.mesh->indexCount,
+                (UINT) bucket.instances.size(),
+                0, 0, 0);
+        } else {
+            ID3D11Buffer *nullVB = nullptr;
+            UINT zero = 0;
+            context->IASetVertexBuffers(1, 1, &nullVB, &zero, &zero);
+            // Non-instanced: per-instance draw with ObjectCB (b1)
+            for (const auto &inst: bucket.instances) {
+                D3D11_MAPPED_SUBRESOURCE map{};
+                context->Map(objectCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &map);
+                memcpy(map.pData, &inst.world, sizeof(inst.world));
+                context->Unmap(objectCB.Get(), 0);
+
+                ID3D11Buffer *cbs[] = {objectCB.Get()};
+                context->VSSetConstantBuffers(1, 1, cbs); // b1
+
+                context->DrawIndexed(key.mesh->indexCount, 0, 0);
+            }
+        }
     }
 
-    // 4) Clear instances for next frame
     for (auto &b: buckets) b.instances.clear();
 }

@@ -3,7 +3,7 @@
 
 #include "MotionObj.h"
 
-class Camera: public MotionObj {
+class Camera : public MotionObj {
 public:
     Camera();
 
@@ -42,7 +42,6 @@ private:
 
     DX::XMMATRIX viewMatrix;
     DX::XMMATRIX projectionMatrix;
-
 };
 
 

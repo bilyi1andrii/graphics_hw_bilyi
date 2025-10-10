@@ -26,13 +26,13 @@ public:
 
     Texture(ID3D11Device *device, const std::string &filePath, aiTextureType type);
 
-    Texture(ID3D11Device * device, const uint8_t* pData, size_t size, aiTextureType type);
-    //Generate texture of specific color data
+    Texture(ID3D11Device *device, const uint8_t *pData, size_t size, aiTextureType type);
+
     aiTextureType GetType();
 
-    void SetFromSRV(ID3D11ShaderResourceView* srv, aiTextureType in_type = aiTextureType_DIFFUSE) {
+    void SetFromSRV(ID3D11ShaderResourceView *srv, aiTextureType in_type = aiTextureType_DIFFUSE) {
         type = in_type;
-        textureView = srv; // ComPtr operator= does AddRef() under the hood
+        textureView = srv;
     }
 
     ID3D11ShaderResourceView *GetTextureResourceView();

@@ -1,5 +1,15 @@
+#include <fstream>
 #include "Engine.h"
 
+void SaveCSV(const std::string &path,
+             const std::vector<double> &data) {
+    std::ofstream f(path);
+    f << "frame,ms\n";
+    for (size_t i = 0; i < data.size(); ++i)
+        f << i << "," << data[i] << "\n";
+}
+
+int time_flag = false;
 
 int APIENTRY wWinMain(HINSTANCE hIstance,
                       HINSTANCE hPrevInstace,
@@ -12,12 +22,46 @@ int APIENTRY wWinMain(HINSTANCE hIstance,
     }
 
     Engine engine;
-    if (engine.Initialize(hIstance, "Title", "MyWindowClass", 800, 600)) {
-        while (engine.ProcessMessages() == true) {
-            engine.frameTimer.Restart();
-            engine.Update();
-            engine.RenderFrame();
-            double ms = engine.frameTimer.GetMilisecondsElapsed();
+    if (!engine.Initialize(hIstance, "Title", "MyWindowClass", 800, 600))
+        return 0;
+
+    int phase = 0; // 0 = Instanced, 1 = NonInstanced, 2 = done
+    int warmup = 60;
+    int samples = 0;
+    const int maxSamples = 2200;
+
+    engine.renderMode = RenderMode::Instanced;
+
+    while (engine.ProcessMessages()) {
+        engine.frameTimer.Restart();
+
+        engine.Update();
+        engine.RenderFrame();
+
+        if (!time_flag)
+            continue;
+
+        double ms = engine.frameTimer.GetMilisecondsElapsed();
+
+        if (warmup > 0) {
+            --warmup;
+        } else if (samples < maxSamples) {
+            if (engine.renderMode == RenderMode::Instanced)
+                engine.frameTimesMsInst.push_back(ms);
+            else
+                engine.frameTimesMsNoInst.push_back(ms);
+            ++samples;
+        } else {
+            if (phase == 0) {
+                engine.renderMode = RenderMode::NonInstanced;
+                phase = 1;
+                warmup = 60;
+                samples = 0;
+            } else {
+                SaveCSV("instanced.csv", engine.frameTimesMsInst);
+                SaveCSV("noninstanced.csv", engine.frameTimesMsNoInst);
+                break;
+            }
         }
     }
 

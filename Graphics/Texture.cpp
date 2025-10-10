@@ -26,7 +26,7 @@ Texture::Texture(ID3D11Device *device, const std::string &filePath, aiTextureTyp
     if (FAILED(hr)) {
         Initialize1x1ColorTexture(device, Colors::UnloadedTextureColor, type);
     }
-    }
+}
 
 Texture::Texture(ID3D11Device *device, const uint8_t *pData, size_t size, aiTextureType in_type) {
     type = in_type;
@@ -62,7 +62,7 @@ void Texture::InitializeColorTexture(ID3D11Device *device, const Color *colorDat
     initialData.SysMemPitch = width * sizeof(Color);
     HRESULT hr = device->CreateTexture2D(&textureDesc, &initialData, &p2DTexture);
     COM_ERROR_IF_FAILED(hr, "Failed to initialize texture from color data.");
-    texture = static_cast<ID3D11Texture2D *>(p2DTexture);
+    texture = p2DTexture;
     CD3D11_SHADER_RESOURCE_VIEW_DESC srvDesc(D3D11_SRV_DIMENSION_TEXTURE2D, textureDesc.Format);
     hr = device->CreateShaderResourceView(texture.Get(), &srvDesc, textureView.GetAddressOf());
     COM_ERROR_IF_FAILED(hr, "Failed to create shader resource view from texture generated from color data.");

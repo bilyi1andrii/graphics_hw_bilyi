@@ -61,6 +61,11 @@ enum class RenderMode { Instanced, NonInstanced };
 
 class GeometrySystem {
 public:
+    void SetNonInstancedProgram(const ProgramHandle &p) {
+        nonInstancedProgram_ = p;
+        hasNonInstancedProgram_ = true;
+    }
+
     bool Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx);
 
     std::vector<BatchKey> RegisterModel(const Model &model, ProgramHandle *prog);
@@ -92,6 +97,8 @@ private:
     std::vector<std::unique_ptr<MeshGpu> > meshPool_;
     std::vector<std::unique_ptr<Material> > materialPool_;
 
+    ProgramHandle nonInstancedProgram_{};
+    bool hasNonInstancedProgram_ = false;
 };
 
 #endif //MY_ENGINE_GEOMETRYSYSTEM_H

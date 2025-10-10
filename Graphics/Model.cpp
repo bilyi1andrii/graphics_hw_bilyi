@@ -11,7 +11,6 @@ bool Model::Initialize(const std::string &filePath, ID3D11Device *in_device, ID3
             ErrorLogger::Log("Could not load a model");
             return false;
         }
-
     } catch (COMException &exception) {
         ErrorLogger::Log(exception);
         return false;
@@ -34,7 +33,7 @@ void Model::Draw(const DX::XMMATRIX &worldMatrix, const DX::XMMATRIX &viewProjec
     }
 }
 
-const std::vector<Mesh>& Model::Meshes() const { return meshes; }
+const std::vector<Mesh> &Model::Meshes() const { return meshes; }
 
 
 bool Model::LoadModel(const std::string &filePath) {
@@ -98,10 +97,6 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene) {
 }
 
 
-// UINT Model::GetIndexBufferSize() {
-//     return indexBuffer.BufferSize();
-// }
-
 TextureStorageType Model::DetermineTextureStorageType(const aiScene *pScene, aiMaterial *pMat, unsigned int index,
                                                       aiTextureType in_textureType) {
     if (pMat->GetTextureCount(in_textureType) == 0)
@@ -153,8 +148,8 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
                     return materialTextures;
                 }
                 materialTextures.emplace_back(device,
-                                                   Color(aiColor.r * 255, aiColor.g * 255, aiColor.b * 255),
-                                                   in_textureType);
+                                              Color(aiColor.r * 255, aiColor.g * 255, aiColor.b * 255),
+                                              in_textureType);
                 return materialTextures;
             default: ;
         }
@@ -194,7 +189,7 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
     }
     if (materialTextures.empty()) {
         materialTextures.emplace_back(device, Colors::UnhandledTextureColor,
-                                           aiTextureType::aiTextureType_DIFFUSE);
+                                      aiTextureType::aiTextureType_DIFFUSE);
     }
     return materialTextures;
 }
@@ -203,4 +198,3 @@ int Model::GetTextureIndex(aiString *pStr) {
     assert(pStr->length >= 2);
     return std::atoi(&pStr->C_Str()[1]);
 }
-

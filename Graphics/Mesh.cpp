@@ -23,7 +23,7 @@ Mesh::Mesh(const Mesh &mesh) {
 void Mesh::Draw() {
     UINT offset = 0;
 
-    for (auto & texture : textures) {
+    for (auto &texture: textures) {
         if (texture.GetType() == aiTextureType::aiTextureType_DIFFUSE) {
             deviceContext->PSSetShaderResources(0, 1, texture.GetTextureResourceViewAddress());
             break;
@@ -31,8 +31,7 @@ void Mesh::Draw() {
     }
 
     deviceContext->IASetVertexBuffers(0, 1, vertexbuffer.GetAddressOf(), vertexbuffer.StridePtr(),
-                                            &offset);
+                                      &offset);
     deviceContext->IASetIndexBuffer(indexbuffer.Get(), DXGI_FORMAT::DXGI_FORMAT_R32_UINT, 0);
     deviceContext->DrawIndexed(indexbuffer.IndexCount(), 0, 0);
 }
-

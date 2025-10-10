@@ -2,7 +2,6 @@
 #define D3D11_TUTORIAL_MODEL_H
 
 #include "Mesh.h"
-// #include "Default.h"
 namespace DX = DirectX;
 
 class Model {
@@ -13,32 +12,29 @@ public:
 
     void Draw(const DX::XMMATRIX &worldMatrix, const DX::XMMATRIX &viewProjectionMatrix);
 
-    const std::vector<Mesh>& Meshes() const;
-
+    const std::vector<Mesh> &Meshes() const;
 
 private:
     std::vector<Mesh> meshes;
 
     bool LoadModel(const std::string &filePath);
+
     void ProcessNode(aiNode *node, const aiScene *scene);
+
     Mesh ProcessMesh(aiMesh *mesh, const aiScene *scene);
 
     static TextureStorageType DetermineTextureStorageType(const aiScene *pScene, aiMaterial *pMat, unsigned int index,
-                                                   aiTextureType textureType);
+                                                          aiTextureType textureType);
 
-    std::vector<Texture> LoadMaterialTextures(aiMaterial* pMaterial, aiTextureType textureType, const aiScene* pScene);
+    std::vector<Texture> LoadMaterialTextures(aiMaterial *pMaterial, aiTextureType textureType, const aiScene *pScene);
 
     static int GetTextureIndex(aiString *pStr);
-
-
 
 
     ID3D11Device *device = nullptr;
     ID3D11DeviceContext *deviceContext = nullptr;
     ConstantBuffer<CB_VS_vertexshader> *cb_vs_vertexshader = nullptr;
     std::string directory;
-
-
 };
 
 #endif //D3D11_TUTORIAL_MODEL_H

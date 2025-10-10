@@ -21,19 +21,16 @@ struct GroundCBData {
     DirectX::XMFLOAT2 _pad;
 };
 
-void Graphics::RenderFrame() {
+void Graphics::RenderFrame(RenderMode mode) {
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
     deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
 
-    deviceContext->IASetInputLayout(vertexshader.GetInputLayout());
     deviceContext->IASetPrimitiveTopology(D3D10_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     deviceContext->RSSetState(rasterizerState.Get());
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
     deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
-    deviceContext->VSSetShader(vertexshader.GetShader(), NULL, 0);
-    deviceContext->PSSetShader(pixelshader.GetShader(), NULL, 0);
 
     const auto VP = camera.GetViewMatrix() * camera.GetProjectionMatrix();
 
@@ -72,8 +69,7 @@ void Graphics::RenderFrame() {
             }
         }
     };
-    submitGridWave(cube, cubeKeys, 100, 10, 2.5f, 2.6f, 0.5f, 0.4f);
-
+    submitGridWave(cube, cubeKeys, 10, 100, 2.5f, 2.6f, 0.5f, 0.4f);
     if (hasGround) {
         DirectX::XMFLOAT4X4 WT{};
         DirectX::XMStoreFloat4x4(&WT,
@@ -81,9 +77,9 @@ void Graphics::RenderFrame() {
         geometry.AddInstance(groundKey, WT);
     }
     {
-        geometry.RenderAll();
+        geometry.RenderAll(mode);
     }
-    swapchain->Present(1, NULL);
+    swapchain->Present(0, NULL);
 }
 
 bool Graphics::InitializeDirectX(HWND hwnd) {
@@ -279,6 +275,8 @@ bool Graphics::InitializeShaders() {
     programNotInstanced.vs = vertexshader_not_inst.GetShader();
     programNotInstanced.ps = pixelshader.GetShader();
     programNotInstanced.il = vertexshader_not_inst.GetInputLayout();
+
+    geometry.SetNonInstancedProgram(programNotInstanced);
     return true;
 }
 
@@ -294,7 +292,6 @@ bool Graphics::InitializeScene() {
         if (!cube.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
             return false;
 
-        // amogus.SetScale(2.5f, 2.5f, 2.5f);
         cube.SetPosition(0.0f, 0.0f, -10.0f);
 
 
@@ -308,20 +305,11 @@ bool Graphics::InitializeScene() {
             texRes.GetAddressOf(), groundSRV.GetAddressOf());
 
         COM_ERROR_IF_FAILED(hr, "Failed to load plane texture");
-        // Build a 400×400 plane with strong tiling baked in
-        MeshCPU planeMesh = ProceduralMesh::Plane(/*sizeX*/400.0f, /*sizeZ*/400.0f,
-                                                           /*tileU*/40.0f, /*tileV*/40.0f);
+        MeshCPU planeMesh = ProceduralMesh::Plane(400.0f, 400.0f,
+                                                  40.0f, 40.0f);
 
         groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get(), &program_);
         hasGround = true;
-
-        D3D11_BUFFER_DESC cbd{};
-        cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-        cbd.ByteWidth = sizeof(DirectX::XMFLOAT4X4);
-        cbd.Usage = D3D11_USAGE_DYNAMIC;
-        cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-        device->CreateBuffer(&cbd, nullptr, geometry.objectCB.GetAddressOf());
-
 
         camera.SetPosition(0.0f, 5.0f, -5.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,

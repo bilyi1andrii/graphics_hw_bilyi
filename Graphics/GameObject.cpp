@@ -1,7 +1,7 @@
 #include "GameObject.h"
 
 bool GameObject::Initialize(const std::string &filePath, ID3D11Device *device, ID3D11DeviceContext *deviceContext,
-                       ConstantBuffer<CB_VS_vertexshader> &cb_vs_vertexshader) {
+                            ConstantBuffer<CB_VS_vertexshader> &cb_vs_vertexshader) {
     if (!model.Initialize(filePath, device, deviceContext, cb_vs_vertexshader))
         return false;
 
@@ -19,7 +19,7 @@ void GameObject::Draw(const DX::XMMATRIX &viewProjectionMatrix) {
 
 void GameObject::UpdateWorldMatrix() {
     DX::XMMATRIX scaleMat = DX::XMMatrixScaling(scale.x, scale.y, scale.z);
-    DX::XMMATRIX rotMat   = DX::XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z);
+    DX::XMMATRIX rotMat = DX::XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z);
     DX::XMMATRIX transMat = DX::XMMatrixTranslation(pos.x, pos.y, pos.z);
 
     worldMatrix = scaleMat * rotMat * transMat;
@@ -38,7 +38,7 @@ void GameObject::SetScale(float x, float y, float z) {
     UpdateWorldMatrix();
 }
 
-void GameObject::SetScale(const DirectX::XMFLOAT3& in_scale) {
+void GameObject::SetScale(const DirectX::XMFLOAT3 &in_scale) {
     scale = in_scale;
     UpdateWorldMatrix();
 }

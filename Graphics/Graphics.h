@@ -13,7 +13,9 @@
 class Graphics {
 public:
     bool Initialize(HWND hwnd, int width, int height);
-    void RenderFrame();
+
+    void RenderFrame(RenderMode mode);
+
     Camera camera;
     // GameObject gameObject;
     GeometrySystem geometry;
@@ -21,7 +23,9 @@ public:
 
 private:
     bool InitializeDirectX(HWND hwnd);
+
     bool InitializeShaders();
+
     bool InitializeScene();
 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
@@ -57,7 +61,6 @@ private:
     VertexShader vertexshader_not_inst;
 
     ProgramHandle programNotInstanced;
-
 };
 
 

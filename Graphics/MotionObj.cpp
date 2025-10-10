@@ -4,11 +4,11 @@
 
 MotionObj::MotionObj()
     : posVector(DX::XMVectorZero())
-    , rotVector(DX::XMVectorZero())
-    , pos{0.f, 0.f, 0.f}
-, rot{0.f, 0.f, 0.f}
-, vec_forward(DX::XMVectorSet(0.f, 0.f, 1.f, 0.f)) // +Z forward (LH)
-, vec_right  (DX::XMVectorSet(1.f, 0.f, 0.f, 0.f)) // +X right
+      , rotVector(DX::XMVectorZero())
+      , pos{0.f, 0.f, 0.f}
+      , rot{0.f, 0.f, 0.f}
+      , vec_forward(DX::XMVectorSet(0.f, 0.f, 1.f, 0.f)) // +Z forward (LH)
+      , vec_right(DX::XMVectorSet(1.f, 0.f, 0.f, 0.f)) // +X right
 {
 }
 
@@ -47,8 +47,7 @@ void MotionObj::AdjustPosition(const DX::XMVECTOR &in_pos) {
     XMStoreFloat3(&pos, posVector);
 }
 
-void MotionObj::AdjustPosition(const DX::XMFLOAT3 & in_pos)
-{
+void MotionObj::AdjustPosition(const DX::XMFLOAT3 &in_pos) {
     pos.x += in_pos.y;
     pos.y += in_pos.y;
     pos.z += in_pos.z;
@@ -67,8 +66,7 @@ void MotionObj::SetRotation(const DX::XMVECTOR &in_rot) {
     XMStoreFloat3(&rot, in_rot);
 }
 
-void MotionObj::SetRotation(const DX::XMFLOAT3 & in_rot)
-{
+void MotionObj::SetRotation(const DX::XMFLOAT3 &in_rot) {
     rot = in_rot;
     rotVector = XMLoadFloat3(&rot);
 }
@@ -83,8 +81,7 @@ void MotionObj::AdjustRotation(const DX::XMVECTOR &in_rot) {
     XMStoreFloat3(&rot, rotVector);
 }
 
-void MotionObj::AdjustRotation(const DX::XMFLOAT3 & in_rot)
-{
+void MotionObj::AdjustRotation(const DX::XMFLOAT3 &in_rot) {
     rot.x += in_rot.x;
     rot.y += in_rot.y;
     rot.z += in_rot.z;

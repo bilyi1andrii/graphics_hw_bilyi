@@ -43,8 +43,7 @@ void Camera::AdjustPosition(const DX::XMVECTOR &in_pos) {
     UpdateViewMatrix();
 }
 
-void Camera::AdjustPosition(const DX::XMFLOAT3 & in_pos)
-{
+void Camera::AdjustPosition(const DX::XMFLOAT3 &in_pos) {
     MotionObj::AdjustPosition(in_pos);
     UpdateViewMatrix();
 }
@@ -59,8 +58,7 @@ void Camera::SetRotation(const DX::XMVECTOR &in_rot) {
     UpdateViewMatrix();
 }
 
-void Camera::SetRotation(const DX::XMFLOAT3 & in_rot)
-{
+void Camera::SetRotation(const DX::XMFLOAT3 &in_rot) {
     MotionObj::SetRotation(in_rot);
     UpdateViewMatrix();
 }
@@ -75,8 +73,7 @@ void Camera::AdjustRotation(const DX::XMVECTOR &in_rot) {
     UpdateViewMatrix();
 }
 
-void Camera::AdjustRotation(const DX::XMFLOAT3 & in_rot)
-{
+void Camera::AdjustRotation(const DX::XMFLOAT3 &in_rot) {
     MotionObj::AdjustRotation(in_rot);
     UpdateViewMatrix();
 }

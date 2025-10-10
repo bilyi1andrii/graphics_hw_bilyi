@@ -4,7 +4,7 @@
 #include "Model.h"
 #include "MotionObj.h"
 
-class GameObject: public MotionObj {
+class GameObject : public MotionObj {
 public:
     bool Initialize(const std::string &filePath, ID3D11Device *device, ID3D11DeviceContext *deviceContext,
                     ConstantBuffer<CB_VS_vertexshader> &cb_vs_vertexshader);
@@ -40,7 +40,7 @@ public:
 
     void AdjustRotation(const DX::XMFLOAT3 &rot) override;
 
-    const Model& GetModel() const { return model; }
+    const Model &GetModel() const { return model; }
 
     void SetScale(float x, float y, float z);
 

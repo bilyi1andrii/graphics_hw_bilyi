@@ -57,7 +57,6 @@ public:
 
     DX::XMVECTOR GetLeftVector() const;
 
-
 protected:
     DX::XMVECTOR posVector;
     DX::XMVECTOR rotVector;
@@ -66,7 +65,6 @@ protected:
 
     DX::XMVECTOR vec_forward;
     DX::XMVECTOR vec_right;
-
 };
 
 #endif //MY_ENGINE_DEFAULT_H
