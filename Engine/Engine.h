@@ -21,11 +21,10 @@ public:
     LRESULT WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
     Timer frameTimer;
-    bool vsync = false; // choose one and KEEP IT THE SAME for both tests
-    // logging
-    std::vector<double> frameTimesMsInst; // samples when instanced
+
+    std::vector<double> frameTimesMsInst;
     std::vector<double> frameTimesMsNoInst;
-    RenderMode renderMode = RenderMode::NonInstanced;
+    RenderMode renderMode = RenderMode::Instanced;
 
     void ToggleMode() {
         renderMode = (renderMode == RenderMode::Instanced)

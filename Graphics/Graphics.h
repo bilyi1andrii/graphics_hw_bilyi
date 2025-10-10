@@ -17,9 +17,10 @@ public:
     void RenderFrame(RenderMode mode);
 
     Camera camera;
-    // GameObject gameObject;
     GeometrySystem geometry;
     GameObject cube;
+    GameObject amogus;
+    GameObject girlie;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -48,18 +49,18 @@ private:
 
     int windowHeight = 0;
     int windowWidth = 0;
-    // std::vector<BatchKey> archetypes_{};   // keep the keys returned by RegisterModel
+
     ProgramHandle program_;
 
-    std::vector<BatchKey> cubeKeys; // all meshes of penguin
+    std::vector<BatchKey> cubeKeys;
+    std::vector<BatchKey> amogusKeys;
+    std::vector<BatchKey> girlieKeys;
 
     BatchKey groundKey{};
     bool hasGround = false;
-
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
 
     VertexShader vertexshader_not_inst;
-
     ProgramHandle programNotInstanced;
 };
 

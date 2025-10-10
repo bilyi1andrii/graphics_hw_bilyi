@@ -188,6 +188,8 @@ void Engine::Update() {
 
     const float cameraSpeed = 0.0125f * dt;
 
+    gfx.girlie.AdjustRotation(0.0f, 0.0001f * dt, 0.0f);
+
     if (keyboard.KeyIsPressed('W')) {
         gfx.camera.AdjustPosition(DX::XMVectorScale(gfx.camera.GetForwardVector(), cameraSpeed));
     }

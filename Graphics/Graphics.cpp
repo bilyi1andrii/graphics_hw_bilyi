@@ -70,6 +70,8 @@ void Graphics::RenderFrame(RenderMode mode) {
         }
     };
     submitGridWave(cube, cubeKeys, 10, 100, 2.5f, 2.6f, 0.5f, 0.4f);
+    submitGridWave(amogus, amogusKeys, 20, 30, 2.5f, 2.6f, 0.5f, 0.4f);
+    submitGridWave(girlie, girlieKeys, 1, 1, 2.5f, 2.6f, 0.5f, 0.4f);
     if (hasGround) {
         DirectX::XMFLOAT4X4 WT{};
         DirectX::XMStoreFloat4x4(&WT,
@@ -297,6 +299,25 @@ bool Graphics::InitializeScene() {
 
         cubeKeys = geometry.RegisterModel(cube.GetModel(), &program_);
 
+        filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
+
+        if (!amogus.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
+            return false;
+
+        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program_);
+
+        amogus.SetPosition(0.0f, 0.0f, 40.0f);
+
+        filePath = "../Data/Objects/girlie/final_v01.obj";
+
+        if (!girlie.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
+            return false;
+
+        girlieKeys = geometry.RegisterModel(girlie.GetModel(), &program_);
+
+        girlie.SetPosition(0.0f, 5.0f, 50.0f);
+        girlie.SetScale(0.2f, 0.2f, 0.2f);
+        girlie.SetRotation(0.0f, DX::XM_PI, 0.0f);
 
         Microsoft::WRL::ComPtr<ID3D11Resource> texRes;
         hr = DirectX::CreateWICTextureFromFile(
