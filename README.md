@@ -28,8 +28,8 @@ Reference: https://www.youtube.com/watch?v=gQIG77PfLgo&list=PLcacUGyBsOIBlGyQQWz
 - `Texture` is just a wrapper to create a GPU texture either from a file on disk, embedded memory or a solid color.
 - `Color` is a helper to create images that the `Texture` class transforms into DXGI_FORMAT_R8G8B8A8_UNORM;
 - `GameObject` is responsible for transformations of a 3d scene object;
-- `GeometrySystem` is a workaround to achieve instance rendering while utilizing optimal batching. Here I created a hierarchy of structs: `BatchBucket` -> `BatchKey` -> `MeshCPU/MeshGPU` -> `ProgramHandle` & `Material` -> `Texture`; Here meshes store the D3D buffers, where CPU is just a workaround to merge plane creation with this system. `BatchKey` - an identifier of a renderable model, with that a bucket can store models based on the key, and only world matrices are being changed. The system is designed to add different model `RegisterModel`, this provides keys, and then using `AddInstance` we separate meshes by a bucket. At the end of the pipeline `RenderAll` iterates through each bucket, binds shaders, vertex buffers, etc, and depending on mode either upload all instance transforms to instance buffer or iterates through instances.
-- In `Graphics` I added different GameObjects that can be easily instanced, depending on the rendermode there are two input layouts (one with and without world matrix). It uses the above `GeometrySystem` to do one render for all models, there is also an option to set the grid of instances (count, spacing, etc.). They are also movable and can be accessed from `Engine` class.
+- `GeometrySystem` is a workaround to achieve instance rendering while utilizing optimal batching. Here I created a hierarchy of structs: `BatchBucket` -> `BatchKey` -> `MeshCPU/MeshGPU` -> `ProgramHandle` & `Material` -> `Texture`; Here meshes store the D3D buffers, where CPU is just a way to merge plane creation with this system. `BatchKey` - an identifier of a renderable model, with that a bucket can store models based on the key, and only world matrices are being changed. The system is designed to add different model `RegisterModel`, this provides keys, and then using `AddInstance` we separate meshes by a bucket. At the end of the pipeline `RenderAll` iterates through each bucket, binds shaders, vertex buffers, etc, and depending on mode either upload all instance transforms to instance buffer or iterates through instances.
+- In `Graphics` I added different GameObjects that can be easily instanced, depending on the rendermode there are two input layouts (one with and without world matrix). It uses the above `GeometrySystem` to do one render for all models, there is also an option to set the grid of instances (count, spacing, etc.). Objects are also movable and can be accessed from `Engine` class.
 - Huge plane is generated using wrapping (tiling effect). The creation is defined in `ProceduralMesh` and later drawn in a single call.
 - Objects and Textures are stored in Data folder.
 - There is a new library in external folder `Assimp`
@@ -49,11 +49,12 @@ Here I tried plotting the time taken to render a frame. Either looking at first 
 ![Result 3](Data/Img/frame_time_lines_10k.jpg)
 ![Result 4](Data/Img/frame_time_bar_10k.jpg)
 
-But if we just put 1 more zero near a thousand we get a noticeable contrast. This is due to a fewer number of draw calls (instancing just does one and that's it). The non-instanced version should bind shaders, vertexbuffers, etc. on each iteration, in this situation this will be 10k times. This is a big no no, so if you need to draw multiple exact objects - use instancing. 
+But if we just put 1 more zero near a thousand we get a noticeable contrast. This is due to a fewer number of draw calls (instancing just does one and that's it). The non-instanced version should bind shaders, vertexbuffers, etc. on each iteration, in this situation this will be 10k times. This is a big no no, so if you need to draw a lot of similar objects - use instancing. 
 
 
 
 Also, here are some photos, I made during this lab:
+
 **Amogus Army:**
 ![amogus_army.png](Data/Img/amogus_army.png)
 
