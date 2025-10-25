@@ -22,6 +22,10 @@ struct GroundCBData {
 };
 
 void Graphics::RenderFrame(RenderMode mode) {
+    lightBuffer.ApplyChanges();
+    deviceContext->PSSetConstantBuffers(0, 1, lightBuffer.GetAddressOf());
+
+
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
     deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
@@ -38,7 +42,7 @@ void Graphics::RenderFrame(RenderMode mode) {
     constantBuffer.ApplyChanges();
     deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 
-    geometry.submitGrid(cube, cubeKeys, bucketsInstanced, 1000 , 100, 2.5f, 2.6f);
+    geometry.submitGrid(cube, cubeKeys, bucketsInstanced, 10, 100, 2.5f, 2.6f);
     geometry.submitGrid(amogus, amogusKeys, bucketsInstanced, 20, 30, 2.5f, 2.6f);
     geometry.submitGrid(girlie, girlieKeys, buckets, 1, 1, 2.5f, 2.6f);
     geometry.submitGrid(lightbulb, lightbulbKeys, buckets, 1, 1, 2.5f, 2.6f);
@@ -194,7 +198,11 @@ bool Graphics::InitializeShaders() {
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
         {
-            "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12,
+            "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
+        {
+            "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
 
@@ -239,11 +247,16 @@ bool Graphics::InitializeShaders() {
             "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
+        {
+            "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
     };
 
     numElements = ARRAYSIZE(layoutNoInst);
 
-    if (!vertexshader_not_inst.Initialize(device, L"../Shaders/shader_vs_not_instanced.cso", layoutNoInst, numElements)) {
+    if (!vertexshader_not_inst.Initialize(device, L"../Shaders/shader_vs_not_instanced.cso", layoutNoInst,
+                                          numElements)) {
         ErrorLogger::Log("Failed to initialize vertex shader.");
         return false;
     }
@@ -259,6 +272,12 @@ bool Graphics::InitializeScene() {
     try {
         HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
+
+        hr = lightBuffer.Initialize(device.Get(), deviceContext.Get());
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize light buffer.");
+
+        lightBuffer.data.ambientLightColor = DX::XMFLOAT3(1.0f, 1.0f, 1.0f);
+        lightBuffer.data.ambientLightStrength = 1.0f;
 
         geometry.Initialize(device.Get(), deviceContext.Get());
 
@@ -315,7 +334,6 @@ bool Graphics::InitializeScene() {
 
         lightbulb.SetPosition(0.0f, 2.0f, 10.0f);
         lightbulb.SetScale(1.5f, 1.5f, 1.5f);
-
 
 
         Microsoft::WRL::ComPtr<ID3D11Resource> texRes;

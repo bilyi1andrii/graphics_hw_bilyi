@@ -7,14 +7,15 @@ struct VS_IN
 {
     float3 pos : POSITION;
     float2 uv : TEXCOORD;
+    float3 inNormal: NORMAL;
     float4x4 world : INSTANCEWORLD; // per-instance
-
 };
 
 struct VS_OUT
 {
     float4 pos : SV_POSITION;
     float2 uv : TEXCOORD;
+    float3 outNormal : NORMAL;
 };
 
 VS_OUT main(VS_IN i) {
@@ -22,5 +23,6 @@ VS_OUT main(VS_IN i) {
     float4 wpos = mul(float4(i.pos,1), i.world);
     o.pos = mul(wpos, mat);
     o.uv  = i.uv;
+    o.outNormal = normalize(mul(float4(i.inNormal, 0.0f), i.world));
     return o;
 }

@@ -12,4 +12,9 @@ struct ObjectCB {
     DX::XMFLOAT4X4 world;
 };
 
+struct CB_PS_light {
+    DX::XMFLOAT3 ambientLightColor;
+    float ambientLightStrength;
+};
+
 #endif //D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H

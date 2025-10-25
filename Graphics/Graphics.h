@@ -38,6 +38,7 @@ private:
     VertexShader vertexshader;
     PixelShader pixelshader;
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
+    ConstantBuffer<CB_PS_light> lightBuffer;
 
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depthStencilView;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthStencilBuffer;
