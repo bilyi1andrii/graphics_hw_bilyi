@@ -9,6 +9,8 @@
 #include "Vertex.h"
 #include "Model.h"
 #include "Shaders.h"
+#include "GameObject.h"
+#include "InstanceBuffer.h"
 
 struct ProgramHandle {
     ID3D11VertexShader *vs = nullptr;
@@ -23,6 +25,7 @@ struct Material {
 struct MeshGpu {
     Microsoft::WRL::ComPtr<ID3D11Buffer> vb;
     Microsoft::WRL::ComPtr<ID3D11Buffer> ib;
+    DX::XMMATRIX transformMatrix = DX::XMMatrixIdentity();
     UINT indexCount = 0;
 };
 
@@ -38,12 +41,12 @@ namespace ProceduralMesh {
 
 struct BatchKey {
     ProgramHandle program;
-    MeshGpu *mesh;
-    Material *material;
+    std::shared_ptr<MeshGpu> mesh;
+    std::shared_ptr<Material> material;
 
     bool operator==(const BatchKey &o) const {
         return program.vs == o.program.vs && program.ps == o.program.ps && program.il == o.program.il
-               && mesh == o.mesh && material == o.material;
+               && mesh.get() == o.mesh.get() && material.get() == o.material.get();
     }
 };
 
@@ -61,20 +64,19 @@ enum class RenderMode { Instanced, NonInstanced };
 
 class GeometrySystem {
 public:
-    void SetNonInstancedProgram(const ProgramHandle &p) {
-        nonInstancedProgram_ = p;
-        hasNonInstancedProgram_ = true;
-    }
+    void submitGrid(const GameObject &go, const std::vector<BatchKey> &keys, std::vector<BatchBucket> &buckets,
+                    int rows, int cols, float spacingX,
+                    float spacingZ);
 
     bool Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx);
 
     std::vector<BatchKey> RegisterModel(const Model &model, ProgramHandle *prog);
 
-    void AddInstance(const BatchKey &key, const DX::XMFLOAT4X4 &world);
+    void AddInstance(const BatchKey &key, const DX::XMFLOAT4X4 &world, std::vector<BatchBucket> &buckets);
 
-    void RenderAll(RenderMode mode = RenderMode::Instanced);
+    void RenderAll(std::vector<BatchBucket> & buckets, RenderMode mode = RenderMode::Instanced);
 
-    Microsoft::WRL::ComPtr<ID3D11Buffer> objectCB;
+    ConstantBuffer<ObjectCB> objectCB;
 
     BatchKey RegisterCPU(
         ID3D11Device *device,
@@ -82,23 +84,14 @@ public:
         ID3D11ShaderResourceView *albedoSRV,
         ProgramHandle *prog);
 
+    // std::vector<BatchBucket>& GetBuckets();
+    // std::vector<BatchBucket>& GetBucketsInstance();
+
 private:
     ID3D11Device *device = nullptr;
-    ID3D11DeviceContext *context = nullptr;
+    ID3D11DeviceContext *deviceContext = nullptr;
 
-    Microsoft::WRL::ComPtr<ID3D11Buffer> instanceBuffer;
-    UINT instanceCapacity = 0;
-
-    std::vector<BatchBucket> buckets;
-
-    void EnsureInstanceBufferCapacity(UINT instanceCount);
-
-
-    std::vector<std::unique_ptr<MeshGpu> > meshPool_;
-    std::vector<std::unique_ptr<Material> > materialPool_;
-
-    ProgramHandle nonInstancedProgram_{};
-    bool hasNonInstancedProgram_ = false;
+    InstanceBuffer<InstanceData> instanceBuffer;
 };
 
 #endif //MY_ENGINE_GEOMETRYSYSTEM_H

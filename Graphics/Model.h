@@ -19,9 +19,9 @@ private:
 
     bool LoadModel(const std::string &filePath);
 
-    void ProcessNode(aiNode *node, const aiScene *scene);
+    void ProcessNode(aiNode *node, const aiScene *scene, const DX::XMMATRIX & parentTransformMatrix);
 
-    Mesh ProcessMesh(aiMesh *mesh, const aiScene *scene);
+    Mesh ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &transformMatrix);
 
     static TextureStorageType DetermineTextureStorageType(const aiScene *pScene, aiMaterial *pMat, unsigned int index,
                                                           aiTextureType textureType);

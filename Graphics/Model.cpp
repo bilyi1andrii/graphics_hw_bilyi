@@ -47,23 +47,25 @@ bool Model::LoadModel(const std::string &filePath) {
     if (pScene == nullptr)
         return false;
 
-    ProcessNode(pScene->mRootNode, pScene);
+    ProcessNode(pScene->mRootNode, pScene, DX::XMMatrixIdentity());
 
     return true;
 }
 
-void Model::ProcessNode(aiNode *node, const aiScene *scene) {
+void Model::ProcessNode(aiNode *node, const aiScene *scene, const DX::XMMATRIX &parentTransformMatrix) {
+    DX::XMMATRIX nodeTransformMatrix = DX::XMMatrixTranspose(DX::XMMATRIX(&node->mTransformation.a1)) * parentTransformMatrix;
+
     for (UINT i = 0; i < node->mNumMeshes; i++) {
         aiMesh *mesh = scene->mMeshes[node->mMeshes[i]];
-        meshes.emplace_back(ProcessMesh(mesh, scene));
+        meshes.emplace_back(ProcessMesh(mesh, scene, nodeTransformMatrix));
     }
 
     for (UINT i = 0; i < node->mNumChildren; i++) {
-        ProcessNode(node->mChildren[i], scene);
+        ProcessNode(node->mChildren[i], scene, nodeTransformMatrix);
     }
 }
 
-Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene) {
+Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &transformMatrix) {
     std::vector<Vertex> vertices;
     std::vector<DWORD> indices;
 
@@ -93,7 +95,7 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene) {
     std::vector<Texture> diffuseTextures = LoadMaterialTextures(material, aiTextureType::aiTextureType_DIFFUSE, scene);
     textures.insert(textures.end(), diffuseTextures.begin(), diffuseTextures.end());
 
-    return Mesh{device, deviceContext, vertices, indices, textures};
+    return Mesh{device, deviceContext, vertices, indices, textures, transformMatrix};
 }
 
 

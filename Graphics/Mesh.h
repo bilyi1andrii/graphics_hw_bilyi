@@ -15,11 +15,12 @@
 class Mesh {
 public:
     Mesh(ID3D11Device *device, ID3D11DeviceContext *deviceContext, std::vector<Vertex> &vertices,
-         std::vector<DWORD> &indices, std::vector<Texture> &textures);
+         std::vector<DWORD> &indices, std::vector<Texture> &textures, const DX::XMMATRIX &matrixTransform);
 
     Mesh(const Mesh &mesh);
 
     void Draw();
+    const DX::XMMATRIX & GetTransformMatrix() const;
 
     ID3D11Buffer *GetVB() const { return vertexbuffer.Get(); }
     ID3D11Buffer *GetIB() const { return indexbuffer.Get(); }
@@ -31,6 +32,8 @@ private:
     IndexBuffer indexbuffer;
     ID3D11DeviceContext *deviceContext;
     std::vector<Texture> textures;
+    DX::XMMATRIX transformMatrix;
+
 };
 
 

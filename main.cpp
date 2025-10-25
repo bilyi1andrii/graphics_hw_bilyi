@@ -28,7 +28,7 @@ int APIENTRY wWinMain(HINSTANCE hIstance,
     int phase = 0; // 0 = Instanced, 1 = NonInstanced, 2 = done
     int warmup = 60;
     int samples = 0;
-    const int maxSamples = 2200;
+    const int maxSamples = 500;
 
     engine.renderMode = RenderMode::Instanced;
 
@@ -36,12 +36,16 @@ int APIENTRY wWinMain(HINSTANCE hIstance,
         engine.frameTimer.Restart();
 
         engine.Update();
+
+        double start_ms = engine.frameTimer.GetMilisecondsElapsed();
+
         engine.RenderFrame();
+
+        double end_ms = engine.frameTimer.GetMilisecondsElapsed();
+        double ms = end_ms - start_ms;
 
         if (!time_flag)
             continue;
-
-        double ms = engine.frameTimer.GetMilisecondsElapsed();
 
         if (warmup > 0) {
             --warmup;

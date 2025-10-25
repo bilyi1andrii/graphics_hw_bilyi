@@ -14,18 +14,13 @@ class VertexBuffer {
 public:
     VertexBuffer() = default;
 
-    VertexBuffer(const VertexBuffer<T> &rhs) {
+    VertexBuffer(const VertexBuffer &rhs) {
         buffer = rhs.buffer;
         vertexCount = rhs.vertexCount;
         stride = rhs.stride;
     }
 
-    VertexBuffer<T> &operator=(const VertexBuffer<T> &a) {
-        buffer = a.buffer;
-        vertexCount = a.vertexCount;
-        stride = a.stride;
-        return *this;
-    }
+    VertexBuffer &operator=(const VertexBuffer &a) = default;
 
     [[nodiscard]] ID3D11Buffer *Get() const {
         return buffer.Get();

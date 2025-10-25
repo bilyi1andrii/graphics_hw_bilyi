@@ -21,6 +21,7 @@ public:
     GameObject cube;
     GameObject amogus;
     GameObject girlie;
+    GameObject lightbulb;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -55,6 +56,7 @@ private:
     std::vector<BatchKey> cubeKeys;
     std::vector<BatchKey> amogusKeys;
     std::vector<BatchKey> girlieKeys;
+    std::vector<BatchKey> lightbulbKeys;
 
     BatchKey groundKey{};
     bool hasGround = false;
@@ -62,6 +64,9 @@ private:
 
     VertexShader vertexshader_not_inst;
     ProgramHandle programNotInstanced;
+
+    std::vector<BatchBucket> buckets;
+    std::vector<BatchBucket> bucketsInstanced;
 };
 
 

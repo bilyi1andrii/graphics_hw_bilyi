@@ -178,7 +178,7 @@ void Engine::Update() {
 
     while (!mouse.EventBufferIsEmpty()) {
         MouseEvent me = mouse.ReadEvent();
-        if (mouse.IsRightDown()) {
+        if (mouse.IsRightDown() || keyboard.KeyIsPressed('Q')) {
             if (me.GetType() == MouseEvent::EventType::RAW_MOVE) {
                 gfx.camera.AdjustRotation((float) me.GetPosY() * 0.01f, (float) me.GetPosX() * 0.01f, 0);
             }
