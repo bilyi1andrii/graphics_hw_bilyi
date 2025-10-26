@@ -208,6 +208,15 @@ void Engine::Update() {
     if (keyboard.KeyIsPressed(VK_LSHIFT)) {
         gfx.camera.AdjustPosition(0.0f, -cameraSpeed, 0.0f);
     }
+
+    if (keyboard.KeyIsPressed('C')) {
+        DX::XMVECTOR lightPosition = gfx.camera.GetPositionVector();
+        lightPosition = DX::XMVectorAdd(gfx.camera.GetForwardVector(false), lightPosition);
+        gfx.light.SetPosition(lightPosition);
+        gfx.light.SetRotation(gfx.camera.GetRotationFloat3());
+    }
+
+
     static bool prevI = false;
     bool curI = keyboard.KeyIsPressed('I');
 

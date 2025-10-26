@@ -49,15 +49,17 @@ public:
 
     virtual void SetLookAtPos(DX::XMFLOAT3 lootAtPos);
 
-    DX::XMVECTOR GetForwardVector() const;
+    DX::XMVECTOR GetForwardVector(bool omitY = false) const;
 
-    DX::XMVECTOR GetRightVector() const;
+    DX::XMVECTOR GetRightVector(bool omitY = false) const;
 
-    DX::XMVECTOR GetBackwardVector() const;
+    DX::XMVECTOR GetBackwardVector(bool omitY = false) const;
 
-    DX::XMVECTOR GetLeftVector() const;
+    DX::XMVECTOR GetLeftVector(bool omitY = false) const;
 
 protected:
+    void UpdateDirectionVectors();
+
     DX::XMVECTOR posVector;
     DX::XMVECTOR rotVector;
     DX::XMFLOAT3 pos;
@@ -65,6 +67,9 @@ protected:
 
     DX::XMVECTOR vec_forward;
     DX::XMVECTOR vec_right;
+
+    DX::XMVECTOR vec_forward_noY;
+    DX::XMVECTOR vec_right_noY;
 };
 
 #endif //MY_ENGINE_DEFAULT_H

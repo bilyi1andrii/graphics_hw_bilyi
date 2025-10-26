@@ -50,7 +50,7 @@ public:
 
     DX::XMMATRIX GetWorldMatrix() const;
 
-private:
+protected:
     Model model;
 
     void UpdateWorldMatrix();

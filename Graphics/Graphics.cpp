@@ -22,6 +22,12 @@ struct GroundCBData {
 };
 
 void Graphics::RenderFrame(RenderMode mode) {
+    lightBuffer.data.dynamicLightColor = light.lightColor;
+    lightBuffer.data.dynamicLightStrength = light.lightStrength;
+    lightBuffer.data.dynamicLightPosition = light.GetPositionFloat3();
+    lightBuffer.data.dynamicLightAttenuation_a = light.attenuation_a;
+    lightBuffer.data.dynamicLightAttenuation_b = light.attenuation_b;
+    lightBuffer.data.dynamicLightAttenuation_c = light.attenuation_c;
     lightBuffer.ApplyChanges();
     deviceContext->PSSetConstantBuffers(0, 1, lightBuffer.GetAddressOf());
 
@@ -45,7 +51,7 @@ void Graphics::RenderFrame(RenderMode mode) {
     geometry.submitGrid(cube, cubeKeys, bucketsInstanced, 10, 100, 2.5f, 2.6f);
     geometry.submitGrid(amogus, amogusKeys, bucketsInstanced, 20, 30, 2.5f, 2.6f);
     geometry.submitGrid(girlie, girlieKeys, buckets, 1, 1, 2.5f, 2.6f);
-    geometry.submitGrid(lightbulb, lightbulbKeys, buckets, 1, 1, 2.5f, 2.6f);
+    geometry.submitGrid(light, lightbulbKeys, buckets, 1, 1, 2.5f, 2.6f);
 
     if (hasGround) {
         DirectX::XMFLOAT4X4 WT{};
@@ -234,6 +240,9 @@ bool Graphics::InitializeShaders() {
     if (!pixelshader.Initialize(device, L"../Shaders/shader_ps.cso"))
         return false;
 
+    if (!pixelshader_nolight.Initialize(device, L"../Shaders/shader_ps_nolight.cso"))
+        return false;
+
     program_.vs = vertexshader.GetShader();
     program_.ps = pixelshader.GetShader();
     program_.il = vertexshader.GetInputLayout();
@@ -277,9 +286,11 @@ bool Graphics::InitializeScene() {
         COM_ERROR_IF_FAILED(hr, "Failed to initialize light buffer.");
 
         lightBuffer.data.ambientLightColor = DX::XMFLOAT3(1.0f, 1.0f, 1.0f);
-        lightBuffer.data.ambientLightStrength = 1.0f;
+        lightBuffer.data.ambientLightStrength = 0.0f;
 
         geometry.Initialize(device.Get(), deviceContext.Get());
+
+
 
         std::string filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
 
@@ -324,16 +335,15 @@ bool Graphics::InitializeScene() {
 
         filePath = "../Data/Objects/lightbulb/light.fbx";
 
-        if (!lightbulb.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
-            ErrorLogger::Log("Model loading failed!");
+        if (!light.Initialize(device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model Light loading failed!");
             return false;
         }
 
+        lightbulbKeys = geometry.RegisterModel(light.GetModel(), &programNotInstanced);
 
-        lightbulbKeys = geometry.RegisterModel(lightbulb.GetModel(), &programNotInstanced);
-
-        lightbulb.SetPosition(0.0f, 2.0f, 10.0f);
-        lightbulb.SetScale(1.5f, 1.5f, 1.5f);
+        light.SetPosition(0.0f, 2.0f, 10.0f);
+        light.SetScale(1.5f, 1.5f, 1.5f);
 
 
         Microsoft::WRL::ComPtr<ID3D11Resource> texRes;

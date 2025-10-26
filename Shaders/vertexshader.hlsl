@@ -16,6 +16,7 @@ struct VS_OUT
     float4 pos : SV_POSITION;
     float2 uv : TEXCOORD;
     float3 outNormal : NORMAL;
+    float3 outWorldPos : WORLD_POSITION;
 };
 
 VS_OUT main(VS_IN i) {
@@ -24,5 +25,6 @@ VS_OUT main(VS_IN i) {
     o.pos = mul(wpos, mat);
     o.uv  = i.uv;
     o.outNormal = normalize(mul(float4(i.inNormal, 0.0f), i.world));
+    o.outWorldPos = wpos;
     return o;
 }

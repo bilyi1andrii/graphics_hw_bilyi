@@ -28,6 +28,8 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/GeometrySystem.h
         Graphics/GeometrySystem.cpp
         Graphics/ProceduralMesh.cpp
+        Graphics/Light.h
+        Graphics/Light.cpp
 )
 
 # DirectXTK Setup
@@ -93,6 +95,9 @@ set(SHADER_VS2_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_vs_not_instanced.cso)
 set(SHADER_PS_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/pixelshader.hlsl)
 set(SHADER_PS_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_ps.cso)
 
+set(SHADER_PS2_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/pixelshader_nolight.hlsl)
+set(SHADER_PS2_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_ps_nolight.cso)
+
 
 
 
@@ -114,6 +119,13 @@ add_custom_command(
         OUTPUT ${SHADER_PS_OUTPUT}
         COMMAND fxc.exe /T ps_5_0 /E main /Fo ${SHADER_PS_OUTPUT} ${SHADER_PS_SOURCE}
         DEPENDS ${SHADER_PS_SOURCE}
+        COMMENT "Compiling pixel shader"
+)
+
+add_custom_command(
+        OUTPUT ${SHADER_PS2_OUTPUT}
+        COMMAND fxc.exe /T ps_5_0 /E main /Fo ${SHADER_PS2_OUTPUT} ${SHADER_PS2_SOURCE}
+        DEPENDS ${SHADER_PS2_SOURCE}
         COMMENT "Compiling pixel shader"
 )
 

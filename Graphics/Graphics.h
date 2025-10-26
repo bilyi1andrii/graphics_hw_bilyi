@@ -9,6 +9,7 @@
 #include "Camera.h"
 #include "GameObject.h"
 #include "GeometrySystem.h"
+#include "Light.h"
 
 class Graphics {
 public:
@@ -18,10 +19,11 @@ public:
 
     Camera camera;
     GeometrySystem geometry;
+    Light light;
+
     GameObject cube;
     GameObject amogus;
     GameObject girlie;
-    GameObject lightbulb;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -37,6 +39,7 @@ private:
 
     VertexShader vertexshader;
     PixelShader pixelshader;
+    PixelShader pixelshader_nolight;
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
     ConstantBuffer<CB_PS_light> lightBuffer;
 

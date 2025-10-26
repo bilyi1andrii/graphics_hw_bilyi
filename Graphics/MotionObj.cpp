@@ -12,6 +12,17 @@ MotionObj::MotionObj()
 {
 }
 
+void MotionObj::UpdateDirectionVectors() {
+    DX::XMMATRIX vecRotationMatrix = DX::XMMatrixRotationRollPitchYaw(rot.x, rot.y, 0.0f);
+    vec_forward = XMVector3TransformCoord(DEFAULT_FORWARD_VECTOR, vecRotationMatrix);
+    vec_right = XMVector3TransformCoord(DEFAULT_RIGHT_VECTOR, vecRotationMatrix);
+
+    DX::XMMATRIX vecRotationMatrixNoY = DX::XMMatrixRotationRollPitchYaw(0.0f, rot.y, 0.0f);
+    vec_forward_noY = XMVector3TransformCoord(DEFAULT_FORWARD_VECTOR, vecRotationMatrixNoY);
+    vec_right_noY = XMVector3TransformCoord(DEFAULT_RIGHT_VECTOR, vecRotationMatrixNoY);
+}
+
+
 const DX::XMVECTOR &MotionObj::GetPositionVector() const {
     return posVector;
 }
@@ -34,6 +45,7 @@ void MotionObj::SetPosition(const DX::XMVECTOR &in_pos) {
 }
 
 void MotionObj::SetPosition(const DX::XMFLOAT3 &in_pos) {
+    pos = in_pos;
     posVector = XMLoadFloat3(&in_pos);
 }
 
@@ -48,7 +60,7 @@ void MotionObj::AdjustPosition(const DX::XMVECTOR &in_pos) {
 }
 
 void MotionObj::AdjustPosition(const DX::XMFLOAT3 &in_pos) {
-    pos.x += in_pos.y;
+    pos.x += in_pos.x;
     pos.y += in_pos.y;
     pos.z += in_pos.z;
     posVector = XMLoadFloat3(&pos);
@@ -119,18 +131,18 @@ void MotionObj::SetLookAtPos(DX::XMFLOAT3 lookAtPos) {
     SetRotation(pitch, yaw, 0.0f);
 }
 
-DX::XMVECTOR MotionObj::GetForwardVector() const {
-    return vec_forward;
+DX::XMVECTOR MotionObj::GetForwardVector(bool omitY) const {
+    return omitY ? vec_forward_noY : vec_forward;
 }
 
-DX::XMVECTOR MotionObj::GetRightVector() const {
-    return vec_right;
+DX::XMVECTOR MotionObj::GetRightVector(bool omitY) const {
+    return omitY ? vec_right_noY : vec_right;
 }
 
-DX::XMVECTOR MotionObj::GetBackwardVector() const {
-    return DX::XMVectorNegate(vec_forward);
+DX::XMVECTOR MotionObj::GetBackwardVector(bool omitY) const {
+    return omitY ? DX::XMVectorNegate(vec_forward_noY) : DX::XMVectorNegate(vec_forward);
 }
 
-DX::XMVECTOR MotionObj::GetLeftVector() const {
-    return DX::XMVectorNegate(vec_right);
+DX::XMVECTOR MotionObj::GetLeftVector(bool omitY) const {
+    return omitY ? DX::XMVectorNegate(vec_right_noY) : DX::XMVectorNegate(vec_right);
 }
