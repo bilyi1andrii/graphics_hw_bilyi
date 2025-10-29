@@ -55,7 +55,7 @@ private:
     int windowHeight = 0;
     int windowWidth = 0;
 
-    ProgramHandle program_;
+    ProgramHandle program;
 
     std::vector<BatchKey> cubeKeys;
     std::vector<BatchKey> amogusKeys;
@@ -63,14 +63,11 @@ private:
     std::vector<BatchKey> lightbulbKeys;
 
     BatchKey groundKey{};
-    bool hasGround = false;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
 
     VertexShader vertexshader_not_inst;
     ProgramHandle programNotInstanced;
 
-    std::vector<BatchBucket> buckets;
-    std::vector<BatchBucket> bucketsInstanced;
 };
 
 

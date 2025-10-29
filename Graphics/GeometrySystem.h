@@ -62,19 +62,32 @@ struct BatchBucket {
 
 enum class RenderMode { Instanced, NonInstanced };
 
+enum class ObjectType { Static, Dynamic };
+
 class GeometrySystem {
 public:
-    void submitGrid(const GameObject &go, const std::vector<BatchKey> &keys, std::vector<BatchBucket> &buckets,
-                    int rows, int cols, float spacingX,
-                    float spacingZ);
+    void submitGridDynamic(RenderMode mode, const GameObject &go, const std::vector<BatchKey> &keys,
+                           int rows, int cols, float spacingX,
+                           float spacingZ);
+
+    void submitGridStatic(RenderMode mode, const GameObject &go, const std::vector<BatchKey> &keys,
+                          int rows, int cols, float spacingX,
+                          float spacingZ);
 
     bool Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx);
 
     std::vector<BatchKey> RegisterModel(const Model &model, ProgramHandle *prog);
 
-    void AddInstance(const BatchKey &key, const DX::XMFLOAT4X4 &world, std::vector<BatchBucket> &buckets);
+    void AddInstance(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
 
-    void RenderAll(std::vector<BatchBucket> & buckets, RenderMode mode = RenderMode::Instanced);
+    void AddStatic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
+
+    void Render(RenderMode mode);
+
+    void RenderAll() {
+        Render(RenderMode::Instanced);
+        Render(RenderMode::NonInstanced);
+    };
 
     ConstantBuffer<ObjectCB> objectCB;
 
@@ -84,14 +97,52 @@ public:
         ID3D11ShaderResourceView *albedoSRV,
         ProgramHandle *prog);
 
-    // std::vector<BatchBucket>& GetBuckets();
-    // std::vector<BatchBucket>& GetBucketsInstance();
-
 private:
+    std::vector<BatchBucket> &bucketsFor(RenderMode mode, ObjectType obj_type) {
+        if (obj_type == ObjectType::Static)
+            return (mode == RenderMode::Instanced) ? bucketsInstancedStatic : bucketsNonInstancedStatic;
+        return (mode == RenderMode::Instanced) ? bucketsInstancedDynamic : bucketsNonInstancedDynamic;
+    }
+
+    BatchBucket &getOrCreate(std::vector<BatchBucket> &list, const BatchKey &key);
+
+    void AddObject(RenderMode mode, ObjectType obj_type, const BatchKey &key, const DX::XMFLOAT4X4 &world);
+
+    template<class AddFunc>
+    static void submitGrid(const GameObject &go, const std::vector<BatchKey> &keys, int rows, int cols,
+                           float spacingX, float spacingZ, AddFunc &&add_func) {
+        const DX::XMMATRIX base = go.GetWorldMatrix();
+        const float cx = (static_cast<float>(cols) - 1) * 0.5f;
+        const float cz = (static_cast<float>(rows) - 1) * 0.5f;
+
+        DX::XMFLOAT4X4 worldT{};
+        for (int r = 0; r < rows; ++r) {
+            for (int c = 0; c < cols; ++c) {
+                float x = (static_cast<float>(c) - cx) * spacingX;
+                float z = (static_cast<float>(r) - cz) * spacingZ;
+
+                DX::XMMATRIX offset = DX::XMMatrixTranslation(x, 0.0f, z);
+                DX::XMMATRIX world = base * offset;
+
+                for (const auto &k: keys) {
+                    DX::XMMATRIX final = k.mesh->transformMatrix * world;
+                    XMStoreFloat4x4(&worldT, XMMatrixTranspose(final));
+                    add_func(k, worldT);
+                }
+            }
+        }
+    }
+
     ID3D11Device *device = nullptr;
     ID3D11DeviceContext *deviceContext = nullptr;
 
     InstanceBuffer<InstanceData> instanceBuffer;
+
+    std::vector<BatchBucket> bucketsInstancedDynamic;
+    std::vector<BatchBucket> bucketsNonInstancedDynamic;
+
+    std::vector<BatchBucket> bucketsInstancedStatic;
+    std::vector<BatchBucket> bucketsNonInstancedStatic;
 };
 
 #endif //MY_ENGINE_GEOMETRYSYSTEM_H

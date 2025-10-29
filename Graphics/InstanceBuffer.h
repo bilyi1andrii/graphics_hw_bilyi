@@ -1,6 +1,7 @@
 #ifndef MY_ENGINE_INSTANCEBUFFER_H
 #define MY_ENGINE_INSTANCEBUFFER_H
 #include <wrl/client.h>
+#include <d3d11.h>
 
 template<class T>
 class InstanceBuffer {

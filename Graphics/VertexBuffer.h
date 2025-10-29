@@ -49,7 +49,7 @@ public:
         vertexCount = in_vertexCount;
 
         D3D11_BUFFER_DESC vertexBufferDesc;
-        ZeroMemory(&vertexBufferDesc, sizeof(vertexBufferDesc));
+        std::memset(&vertexBufferDesc, 0, sizeof(vertexBufferDesc));
 
         vertexBufferDesc.Usage = D3D11_USAGE_DEFAULT;
         vertexBufferDesc.ByteWidth = stride * vertexCount;
@@ -58,7 +58,7 @@ public:
         vertexBufferDesc.MiscFlags = 0;
 
         D3D11_SUBRESOURCE_DATA vertexBufferData;
-        ZeroMemory(&vertexBufferData, sizeof(vertexBufferData));
+        std::memset(&vertexBufferData,0, sizeof(vertexBufferData));
         vertexBufferData.pSysMem = data;
 
         HRESULT hr = device->CreateBuffer(&vertexBufferDesc, &vertexBufferData, buffer.GetAddressOf());

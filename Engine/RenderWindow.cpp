@@ -55,7 +55,7 @@ bool RenderWindow::Initialize(Engine *pWindowContainer, HINSTANCE shInstance, st
 
 bool RenderWindow::ProcessMessages() {
     MSG msg;
-    ZeroMemory(&msg, sizeof(MSG));
+    std::memset(&msg, 0, sizeof(MSG));
 
     while (PeekMessage(
         &msg,

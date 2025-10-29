@@ -16,11 +16,6 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
     return true;
 }
 
-struct GroundCBData {
-    DirectX::XMFLOAT2 uvScale;
-    DirectX::XMFLOAT2 _pad;
-};
-
 void Graphics::RenderFrame(RenderMode mode) {
     lightBuffer.data.dynamicLightColor = light.lightColor;
     lightBuffer.data.dynamicLightStrength = light.lightStrength;
@@ -36,8 +31,6 @@ void Graphics::RenderFrame(RenderMode mode) {
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
     deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
-
-    deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     deviceContext->RSSetState(rasterizerState.Get());
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
     deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
@@ -48,21 +41,10 @@ void Graphics::RenderFrame(RenderMode mode) {
     constantBuffer.ApplyChanges();
     deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 
-    geometry.submitGrid(cube, cubeKeys, bucketsInstanced, 10, 100, 2.5f, 2.6f);
-    geometry.submitGrid(amogus, amogusKeys, bucketsInstanced, 20, 30, 2.5f, 2.6f);
-    geometry.submitGrid(girlie, girlieKeys, buckets, 1, 1, 2.5f, 2.6f);
-    geometry.submitGrid(light, lightbulbKeys, buckets, 1, 1, 2.5f, 2.6f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 2.5f, 2.6f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, light, lightbulbKeys, 1, 1, 2.5f, 2.6f);
 
-    if (hasGround) {
-        DirectX::XMFLOAT4X4 WT{};
-        DirectX::XMStoreFloat4x4(&WT,
-                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -0.001f, 0.0f)));
-        geometry.AddInstance(groundKey, WT, buckets);
-    }
-    {
-        geometry.RenderAll(bucketsInstanced, mode);
-        geometry.RenderAll(buckets, RenderMode::NonInstanced);
-    }
+    geometry.RenderAll();
     swapchain->Present(0, NULL);
 }
 
@@ -243,9 +225,9 @@ bool Graphics::InitializeShaders() {
     if (!pixelshader_nolight.Initialize(device, L"../Shaders/shader_ps_nolight.cso"))
         return false;
 
-    program_.vs = vertexshader.GetShader();
-    program_.ps = pixelshader.GetShader();
-    program_.il = vertexshader.GetInputLayout();
+    program.vs = vertexshader.GetShader();
+    program.ps = pixelshader_nolight.GetShader();
+    program.il = vertexshader.GetInputLayout();
 
     D3D11_INPUT_ELEMENT_DESC layoutNoInst[] = {
         {
@@ -271,7 +253,7 @@ bool Graphics::InitializeShaders() {
     }
 
     programNotInstanced.vs = vertexshader_not_inst.GetShader();
-    programNotInstanced.ps = pixelshader.GetShader();
+    programNotInstanced.ps = pixelshader_nolight.GetShader();
     programNotInstanced.il = vertexshader_not_inst.GetInputLayout();
 
     return true;
@@ -304,7 +286,8 @@ bool Graphics::InitializeScene() {
         cube.SetScale(0.5f, 0.5f, 0.5f);
 
 
-        cubeKeys = geometry.RegisterModel(cube.GetModel(), &program_);
+        cubeKeys = geometry.RegisterModel(cube.GetModel(), &program);
+        // cubeKeysNonInst = geometry.RegisterModel(cube.GetModel(), &programNotInstanced);
 
 
         filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
@@ -314,7 +297,7 @@ bool Graphics::InitializeScene() {
             return false;
         }
 
-        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program_);
+        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program);
 
         amogus.SetPosition(0.0f, 0.0f, 40.0f);
 
@@ -333,7 +316,7 @@ bool Graphics::InitializeScene() {
         girlie.SetScale(0.2f, 0.2f, 0.2f);
         girlie.SetRotation(0.0f, DX::XM_PI, 0.0f);
 
-        filePath = "../Data/Objects/lightbulb/light.fbx";
+        // filePath = "../Data/Objects/lightbulb/light.fbx";
 
         if (!light.Initialize(device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model Light loading failed!");
@@ -357,11 +340,18 @@ bool Graphics::InitializeScene() {
                                                   40.0f, 40.0f);
 
         groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get(), &programNotInstanced);
-        hasGround = true;
 
         camera.SetPosition(0.0f, 5.0f, -5.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
                                    1000.0f);
+
+        geometry.submitGridStatic(RenderMode::Instanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
+        geometry.submitGridStatic(RenderMode::Instanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
+
+        DirectX::XMFLOAT4X4 WT{};
+        DirectX::XMStoreFloat4x4(&WT,
+                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -0.001f, 0.0f)));
+        geometry.AddStatic(RenderMode::NonInstanced, groundKey, WT);
 
         return true;
     } catch (COMException &exception) {

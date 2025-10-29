@@ -27,7 +27,7 @@ SamplerState objSamplerState : SAMPLER : register(s0);
 float4 main(PS_IN input) : SV_TARGET
 {
     float3 sampleColor = objTexture.Sample(objSamplerState, input.uv);
-    // float3 sampleColor = input.inNormal;
+
     float3 ambientLight = ambientLightColor * ambientLightStrength;
 
     float3 appliedLight = ambientLight;

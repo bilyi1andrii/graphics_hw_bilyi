@@ -1,6 +1,6 @@
-cbuffer mycBuffer : register(b0)
+cbuffer FrameCB : register(b0)
 {
-    float4x4 mat;
+    float4x4 viewProj;
 };
 
 struct VS_IN
@@ -22,7 +22,7 @@ struct VS_OUT
 VS_OUT main(VS_IN i) {
     VS_OUT o;
     float4 wpos = mul(float4(i.pos,1), i.world);
-    o.pos = mul(wpos, mat);
+    o.pos = mul(wpos, viewProj);
     o.uv  = i.uv;
     o.outNormal = normalize(mul(float4(i.inNormal, 0.0f), i.world));
     o.outWorldPos = wpos;

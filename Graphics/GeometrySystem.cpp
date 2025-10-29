@@ -1,28 +1,16 @@
 #include "GeometrySystem.h"
 
-void GeometrySystem::submitGrid(const GameObject &go, const std::vector<BatchKey> &keys,
-                                std::vector<BatchBucket> &buckets, int rows, int cols,
-                                float spacingX, float spacingZ) {
-    const DX::XMMATRIX base = go.GetWorldMatrix();
 
-    const float cx = (static_cast<float>(cols) - 1) * 0.5f;
-    const float cz = (static_cast<float>(rows) - 1) * 0.5f;
+void GeometrySystem::submitGridDynamic(RenderMode path, const GameObject &go, const std::vector<BatchKey> &keys,
+                                       int rows, int cols, float spacingX, float spacingZ) {
+    submitGrid(go, keys, rows, cols, spacingX, spacingZ,
+               [&](const BatchKey &k, const DX::XMFLOAT4X4 &w) { AddObject(path, ObjectType::Dynamic, k, w); });
+}
 
-    for (int r = 0; r < rows; ++r) {
-        for (int c = 0; c < cols; ++c) {
-            float x = (static_cast<float>(c) - cx) * spacingX;
-            float z = (static_cast<float>(r) - cz) * spacingZ;
-
-            DX::XMMATRIX offset = DX::XMMatrixTranslation(x, 0.0f, z);
-            DX::XMMATRIX world = base * offset;
-
-            DX::XMFLOAT4X4 worldT{};
-            for (const auto &k: keys) {
-                XMStoreFloat4x4(&worldT, XMMatrixTranspose(k.mesh->transformMatrix * world));
-                AddInstance(k, worldT, buckets);
-            }
-        }
-    }
+void GeometrySystem::submitGridStatic(RenderMode path, const GameObject &go, const std::vector<BatchKey> &keys,
+                                      int rows, int cols, float spacingX, float spacingZ) {
+    submitGrid(go, keys, rows, cols, spacingX, spacingZ,
+               [&](const BatchKey &k, const DX::XMFLOAT4X4 &w) { AddObject(path, ObjectType::Static, k, w); });
 }
 
 bool GeometrySystem::Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx) {
@@ -94,62 +82,88 @@ BatchKey GeometrySystem::RegisterCPU(
     return BatchKey{*prog, mesh, mat};
 }
 
-
-void GeometrySystem::AddInstance(const BatchKey &key, const DirectX::XMFLOAT4X4 &world,
-                                 std::vector<BatchBucket> &buckets) {
-    for (auto &b: buckets) {
-        if (b.key == key) {
-            b.instances.push_back({world});
-            return;
-        }
+BatchBucket &GeometrySystem::getOrCreate(std::vector<BatchBucket> &list, const BatchKey &key) {
+    for (auto &b: list) {
+        if (b.key == key) return b;
     }
-    BatchBucket b{};
-    b.key = key;
-    b.instances.push_back({world});
-    buckets.push_back(std::move(b));
+    list.push_back(BatchBucket{key, {}});
+    return list.back();
+}
+
+void GeometrySystem::AddObject(RenderMode mode, ObjectType obj_type, const BatchKey &key,
+                               const DirectX::XMFLOAT4X4 &world) {
+    auto &list = bucketsFor(mode, obj_type);
+    auto &bucket = getOrCreate(list, key);
+    bucket.instances.push_back({world});
+}
+
+void GeometrySystem::AddInstance(RenderMode p, const BatchKey &k, const DX::XMFLOAT4X4 &w) {
+    AddObject(p, ObjectType::Dynamic, k, w);
+}
+
+void GeometrySystem::AddStatic(RenderMode p, const BatchKey &k, const DX::XMFLOAT4X4 &w) {
+    AddObject(p, ObjectType::Static, k, w);
 }
 
 
-void GeometrySystem::RenderAll(std::vector<BatchBucket> &buckets, RenderMode mode) {
-    ProgramHandle prog = buckets[0].key.program;
-    deviceContext->IASetInputLayout(prog.il);
-    deviceContext->VSSetShader(prog.vs, nullptr, 0);
-    deviceContext->PSSetShader(prog.ps, nullptr, 0);
-    for (auto &bucket: buckets) {
-        auto &key = bucket.key;
+void GeometrySystem::Render(RenderMode mode) {
+    auto &statics = bucketsFor(mode, ObjectType::Static);
+    auto &dynamics = bucketsFor(mode, ObjectType::Dynamic);
 
-        const UINT stride = sizeof(Vertex);
-        const UINT offset = 0;
-        ID3D11Buffer *vb = key.mesh->vb.Get();
-        deviceContext->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
-        deviceContext->IASetIndexBuffer(key.mesh->ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+    auto renderList = [&](std::vector<BatchBucket> &list) {
+        for (auto &bucket: list) {
+            auto &key = bucket.key;
 
-        ID3D11ShaderResourceView *srv0 = FindDiffuseSRV(*bucket.key.material);
-        if (srv0)
-            deviceContext->PSSetShaderResources(0, 1, &srv0);
+            deviceContext->IASetInputLayout(key.program.il);
+            deviceContext->VSSetShader(key.program.vs, nullptr, 0);
+            deviceContext->PSSetShader(key.program.ps, nullptr, 0);
 
-        if (mode == RenderMode::Instanced) {
-            const UINT instCount = static_cast<UINT>(bucket.instances.size());
-            instanceBuffer.EnsureCapacity(device, instCount);
-            instanceBuffer.Update(deviceContext, bucket.instances.data(), instCount);
-            UINT instOffset = 0;
-            deviceContext->IASetVertexBuffers(1, 1, instanceBuffer.GetAddressOf(), instanceBuffer.StridePtr(),
-                                              &instOffset);
+            const UINT stride = sizeof(Vertex);
+            const UINT offset = 0;
+            ID3D11Buffer *vb = key.mesh->vb.Get();
+            deviceContext->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
+            deviceContext->IASetIndexBuffer(key.mesh->ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+            deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-            deviceContext->DrawIndexedInstanced(
-                key.mesh->indexCount,
-                instCount,
-                0, 0, 0);
-        } else {
-            for (const auto &inst: bucket.instances) {
-                objectCB.data.world = inst.world;
-                objectCB.ApplyChanges();
-                deviceContext->VSSetConstantBuffers(1, 1, objectCB.GetAddressOf()); // b1
+            ID3D11ShaderResourceView *srv0 = FindDiffuseSRV(*key.material);
+            if (srv0)
+                deviceContext->PSSetShaderResources(0, 1, &srv0);
+            else {
+                ID3D11ShaderResourceView* nullSRV = nullptr;
+                deviceContext->PSSetShaderResources(0, 1, &nullSRV);
+            }
+            if (mode == RenderMode::Instanced) {
+                const UINT instCount = static_cast<UINT>(bucket.instances.size());
+                if (instCount == 0) continue;
 
-                deviceContext->DrawIndexed(key.mesh->indexCount, 0, 0);
+                instanceBuffer.EnsureCapacity(device, instCount);
+                instanceBuffer.Update(deviceContext, bucket.instances.data(), instCount);
+
+                UINT instOffset = 0;
+                deviceContext->IASetVertexBuffers(1, 1, instanceBuffer.GetAddressOf(), instanceBuffer.StridePtr(),
+                                                  &instOffset);
+
+                deviceContext->DrawIndexedInstanced(
+                    key.mesh->indexCount,
+                    instCount,
+                    0, 0, 0);
+            } else {
+                ID3D11Buffer *nullVB = nullptr;
+                UINT zero = 0;
+                deviceContext->IASetVertexBuffers(1, 1, &nullVB, &zero, &zero);
+
+                for (const auto &inst: bucket.instances) {
+                    objectCB.data.world = inst.world;
+                    objectCB.ApplyChanges();
+                    deviceContext->VSSetConstantBuffers(1, 1, objectCB.GetAddressOf()); // b1
+                    deviceContext->DrawIndexed(key.mesh->indexCount, 0, 0);
+                }
             }
         }
-    }
+    };
+    renderList(statics);
+    renderList(dynamics);
 
-    for (auto &b: buckets) b.instances.clear();
+
+    for (auto &b: dynamics) b.instances.clear();
 }
