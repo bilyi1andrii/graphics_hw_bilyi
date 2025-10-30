@@ -7,19 +7,26 @@
 #include "Shaders.h"
 #include <WICTextureLoader.h>
 #include "Camera.h"
-#include "Model.h"
+#include "GameObject.h"
+#include "GeometrySystem.h"
 
 class Graphics {
 public:
     bool Initialize(HWND hwnd, int width, int height);
-    void RenderFrame();
+
+    void RenderFrame(RenderMode mode);
+
     Camera camera;
-    Model model;
-    Model model2;
+    GeometrySystem geometry;
+    GameObject cube;
+    GameObject amogus;
+    GameObject girlie;
 
 private:
     bool InitializeDirectX(HWND hwnd);
+
     bool InitializeShaders();
+
     bool InitializeScene();
 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
@@ -29,10 +36,7 @@ private:
 
     VertexShader vertexshader;
     PixelShader pixelshader;
-    PixelShader pixelshader2;
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
-
-
 
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depthStencilView;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthStencilBuffer;
@@ -41,12 +45,23 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState;
 
-    // Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerState;
-    // Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> myTexture;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerState;
 
     int windowHeight = 0;
     int windowWidth = 0;
 
+    ProgramHandle program_;
+
+    std::vector<BatchKey> cubeKeys;
+    std::vector<BatchKey> amogusKeys;
+    std::vector<BatchKey> girlieKeys;
+
+    BatchKey groundKey{};
+    bool hasGround = false;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
+
+    VertexShader vertexshader_not_inst;
+    ProgramHandle programNotInstanced;
 };
 
 

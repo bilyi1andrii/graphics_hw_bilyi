@@ -1,9 +1,9 @@
 #ifndef D3D11_TUTORIAL_CAMERA_H
 #define D3D11_TUTORIAL_CAMERA_H
 
-#include "Default.h"
+#include "MotionObj.h"
 
-class Camera {
+class Camera : public MotionObj {
 public:
     Camera();
 
@@ -13,60 +13,35 @@ public:
 
     const DX::XMMATRIX &GetProjectionMatrix() const;
 
-    const DX::XMVECTOR &GetPositionVector() const;
+    void SetPosition(const DX::XMVECTOR &pos) override;
 
-    const DX::XMFLOAT3 &GetPositionFloat3() const;
+    void SetPosition(float x, float y, float z) override;
 
-    const DX::XMVECTOR &GetRotationVector() const;
+    void SetPosition(const DX::XMFLOAT3 &pos) override;
 
-    const DX::XMFLOAT3 &GetRotationFloat3() const;
+    void AdjustPosition(const DX::XMVECTOR &pos) override;
 
-    void SetPosition(const DX::XMVECTOR &pos);
+    void AdjustPosition(float x, float y, float z) override;
 
-    void SetPosition(float x, float y, float z);
+    void AdjustPosition(const DX::XMFLOAT3 &pos) override;
 
-    void SetPosition(const DX::XMFLOAT3 &pos);
+    void SetRotation(const DX::XMVECTOR &rot) override;
 
-    void AdjustPosition(const DX::XMVECTOR &pos);
+    void SetRotation(float x, float y, float z) override;
 
-    void AdjustPosition(float x, float y, float z);
+    void SetRotation(const DX::XMFLOAT3 &rot) override;
 
-    void AdjustPosition(const DX::XMFLOAT3 &pos);
+    void AdjustRotation(const DX::XMVECTOR &rot) override;
 
-    void SetRotation(const DX::XMVECTOR &rot);
+    void AdjustRotation(float x, float y, float z) override;
 
-    void SetRotation(float x, float y, float z);
-
-    void SetRotation(const DX::XMFLOAT3 &rot);
-
-    void AdjustRotation(const DX::XMVECTOR &rot);
-
-    void AdjustRotation(float x, float y, float z);
-
-    void AdjustRotation(const DX::XMFLOAT3 &rot);
-
-    void SetLookAtPos(DX::XMFLOAT3 lootAtPos);
-
-    DX::XMVECTOR GetForwardVector() const;
-
-    DX::XMVECTOR GetRightVector() const;
-
-    DX::XMVECTOR GetBackwardVector() const;
-
-    DX::XMVECTOR GetLeftVector() const;
+    void AdjustRotation(const DX::XMFLOAT3 &rot) override;
 
 private:
     void UpdateViewMatrix();
 
-    DX::XMVECTOR posVector;
-    DX::XMVECTOR rotVector;
-    DX::XMFLOAT3 pos;
-    DX::XMFLOAT3 rot;
     DX::XMMATRIX viewMatrix;
     DX::XMMATRIX projectionMatrix;
-
-    DX::XMVECTOR vec_forward;
-    DX::XMVECTOR vec_right;
 };
 
 

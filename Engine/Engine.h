@@ -20,6 +20,18 @@ public:
 
     LRESULT WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
+    Timer frameTimer;
+
+    std::vector<double> frameTimesMsInst;
+    std::vector<double> frameTimesMsNoInst;
+    RenderMode renderMode = RenderMode::Instanced;
+
+    void ToggleMode() {
+        renderMode = (renderMode == RenderMode::Instanced)
+                         ? RenderMode::NonInstanced
+                         : RenderMode::Instanced;
+    }
+
 private:
     Timer timer;
     RenderWindow render_window;

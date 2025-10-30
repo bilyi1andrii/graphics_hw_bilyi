@@ -16,29 +16,70 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
     return true;
 }
 
-void Graphics::RenderFrame() {
+struct GroundCBData {
+    DirectX::XMFLOAT2 uvScale;
+    DirectX::XMFLOAT2 _pad;
+};
+
+void Graphics::RenderFrame(RenderMode mode) {
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
     deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
 
-    deviceContext->IASetInputLayout(vertexshader.GetInputLayout());
     deviceContext->IASetPrimitiveTopology(D3D10_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     deviceContext->RSSetState(rasterizerState.Get());
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
-    deviceContext->VSSetShader(vertexshader.GetShader(), NULL, 0);
-    deviceContext->PSSetShader(pixelshader.GetShader(), NULL, 0);
+    deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
 
     const auto VP = camera.GetViewMatrix() * camera.GetProjectionMatrix();
 
+    constantBuffer.data.mat = XMMatrixTranspose(VP); // remove Transpose if row_major in HLSL
+    constantBuffer.ApplyChanges();
+    deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
+
+    auto submitGridWave = [&](const GameObject &go,
+                              const std::vector<BatchKey> &keys,
+                              int rows, int cols,
+                              float spacingX, float spacingZ,
+                              float waveAmplitude, float waveFrequency,
+                              bool center = true) {
+        using namespace DirectX;
+
+        const XMMATRIX base = go.GetWorldMatrix();
+
+        const float cx = center ? (cols - 1) * 0.5f : 0.0f;
+        const float cz = center ? (rows - 1) * 0.5f : 0.0f;
+
+        for (int r = 0; r < rows; ++r) {
+            for (int c = 0; c < cols; ++c) {
+                float x = (c - cx) * spacingX;
+                float z = (r - cz) * spacingZ;
+
+                // Add wave height or other patterns
+                float y = sinf((r * cols + c) * waveFrequency) * waveAmplitude;
+
+                XMMATRIX offset = XMMatrixTranslation(x, y, z);
+                XMMATRIX world = base * offset;
+
+                XMFLOAT4X4 worldT{};
+                XMStoreFloat4x4(&worldT, XMMatrixTranspose(world));
+                for (const auto &k: keys)
+                    geometry.AddInstance(k, worldT);
+            }
+        }
+    };
+    submitGridWave(cube, cubeKeys, 10, 100, 2.5f, 2.6f, 0.5f, 0.4f);
+    submitGridWave(amogus, amogusKeys, 20, 30, 2.5f, 2.6f, 0.5f, 0.4f);
+    submitGridWave(girlie, girlieKeys, 1, 1, 2.5f, 2.6f, 0.5f, 0.4f);
+    if (hasGround) {
+        DirectX::XMFLOAT4X4 WT{};
+        DirectX::XMStoreFloat4x4(&WT,
+                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -1.0f, 0.0f)));
+        geometry.AddInstance(groundKey, WT);
+    }
     {
-        const UINT halfModel = model.GetIndexBufferSize() / 2;
-        model2.Draw(VP, 0, model2.GetIndexBufferSize());
-
-        model.Draw(VP, 0, halfModel);
-
-        deviceContext->PSSetShader(pixelshader2.GetShader(), NULL, 0);
-        model.Draw(VP, halfModel, halfModel);
+        geometry.RenderAll(mode);
     }
     swapchain->Present(1, NULL);
 }
@@ -52,7 +93,7 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
             return false;
         }
         AdapterData adapter = adapters[0];
-        for (int i = 1 ; i < adapters.size(); i++) {
+        for (int i = 1; i < adapters.size(); i++) {
             if (adapter.description.DedicatedVideoMemory < adapters[i].description.DedicatedVideoMemory)
                 adapter = adapters[i];
         }
@@ -155,16 +196,16 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         COM_ERROR_IF_FAILED(hr, "Failed to create rasterizer state.");
 
         //Create sampler description for sampler state
-        // D3D11_SAMPLER_DESC sampDesc = {};
-        // sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
-        // sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
-        // sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
-        // sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
-        // sampDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
-        // sampDesc.MinLOD = 0;
-        // sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
-        // hr = device->CreateSamplerState(&sampDesc, samplerState.GetAddressOf()); //Create sampler state
-        // COM_ERROR_IF_FAILED(hr, "Failed to create sampler state.");
+        D3D11_SAMPLER_DESC sampDesc = {};
+        sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
+        sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
+        sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+        sampDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
+        sampDesc.MinLOD = 0;
+        sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
+        hr = device->CreateSamplerState(&sampDesc, samplerState.GetAddressOf()); //Create sampler state
+        COM_ERROR_IF_FAILED(hr, "Failed to create sampler state.");
 
         return true;
     } catch (COMException &exception) {
@@ -181,48 +222,117 @@ bool Graphics::InitializeShaders() {
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
         {
-            "COLOR", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
+
+
+        {
+            "INSTANCEWORLD", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 0,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+        {
+            "INSTANCEWORLD", 1, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 16,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+        {
+            "INSTANCEWORLD", 2, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 32,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+        {
+            "INSTANCEWORLD", 3, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 48,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+
     };
 
     UINT numElements = ARRAYSIZE(layout);
 
-    if (!vertexshader.Initialize(device, L"../Resources/shader_vs.cso", layout, numElements))
+    if (!vertexshader.Initialize(device, L"../Shaders/shader_vs.cso", layout, numElements))
         return false;
 
-    if (!pixelshader.Initialize(device, L"../Resources/shader_ps.cso"))
+    if (!pixelshader.Initialize(device, L"../Shaders/shader_ps.cso"))
         return false;
 
-    if (!pixelshader2.Initialize(device, L"../Resources/shader_ps2.cso"))
+    program_.vs = vertexshader.GetShader();
+    program_.ps = pixelshader.GetShader();
+    program_.il = vertexshader.GetInputLayout();
+
+    D3D11_INPUT_ELEMENT_DESC layoutNoInst[] = {
+        {
+            "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
+        {
+            "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
+    };
+
+    numElements = ARRAYSIZE(layoutNoInst);
+
+    if (!vertexshader_not_inst.Initialize(device, L"../Shaders/shader_vs_not_instanced.cso", layoutNoInst, numElements))
         return false;
 
+    programNotInstanced.vs = vertexshader_not_inst.GetShader();
+    programNotInstanced.ps = pixelshader.GetShader();
+    programNotInstanced.il = vertexshader_not_inst.GetInputLayout();
 
+    geometry.SetNonInstancedProgram(programNotInstanced);
     return true;
 }
 
 bool Graphics::InitializeScene() {
     try {
-
-
-        // hr = DX::CreateWICTextureFromFile(device.Get(), L"../Resources/piano.PNG", nullptr,
-        //                                   myTexture.GetAddressOf());
-        // COM_ERROR_IF_FAILED(hr, "Failed to create wic texture from file.");
-
         HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
 
-        if (!model.Initialize(device.Get(), deviceContext.Get(), constantBuffer))
+        geometry.Initialize(device.Get(), deviceContext.Get());
+
+        std::string filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
+
+        if (!cube.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
             return false;
 
-        model.SetPosition(0.0f, 0.0f, 0.0f);
+        cube.SetPosition(0.0f, 0.0f, -10.0f);
 
-        if (!model2.Initialize(device.Get(), deviceContext.Get(), constantBuffer))
+
+        cubeKeys = geometry.RegisterModel(cube.GetModel(), &program_);
+
+        filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
+
+        if (!amogus.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
             return false;
 
-        model2.SetPosition(-4.0f, 0.0f, 0.0f);
+        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program_);
 
-        camera.SetPosition(0.0f, 0.0f, -2.0f);
+        amogus.SetPosition(0.0f, 0.0f, 40.0f);
+
+        filePath = "../Data/Objects/girlie/final_v01.obj";
+
+        if (!girlie.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
+            return false;
+
+        girlieKeys = geometry.RegisterModel(girlie.GetModel(), &program_);
+
+        girlie.SetPosition(0.0f, 5.0f, 50.0f);
+        girlie.SetScale(0.2f, 0.2f, 0.2f);
+        girlie.SetRotation(0.0f, DX::XM_PI, 0.0f);
+
+        Microsoft::WRL::ComPtr<ID3D11Resource> texRes;
+        hr = DirectX::CreateWICTextureFromFile(
+            device.Get(), deviceContext.Get(),
+            L"../Data/Textures/close-up-marble-textured-tiles.jpg",
+            texRes.GetAddressOf(), groundSRV.GetAddressOf());
+
+        COM_ERROR_IF_FAILED(hr, "Failed to load plane texture");
+        MeshCPU planeMesh = ProceduralMesh::Plane(400.0f, 400.0f,
+                                                  40.0f, 40.0f);
+
+        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get(), &program_);
+        hasGround = true;
+
+        camera.SetPosition(0.0f, 5.0f, -5.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
                                    1000.0f);
 

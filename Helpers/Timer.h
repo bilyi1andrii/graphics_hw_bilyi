@@ -20,7 +20,6 @@ private:
 
     std::chrono::time_point<std::chrono::steady_clock> start;
     std::chrono::time_point<std::chrono::steady_clock> stop;
-
 };
 
 #endif //D3D11_TUTORIAL_TIMER_H

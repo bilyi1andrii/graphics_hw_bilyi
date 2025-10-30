@@ -184,9 +184,11 @@ void Engine::Update() {
             }
         }
     }
-    gfx.model2.AdjustRotation(0.001f * dt, 0.001f * dt, 0.0f, true);
 
-    const float cameraSpeed = 0.005f * dt;
+
+    const float cameraSpeed = 0.0125f * dt;
+
+    gfx.girlie.AdjustRotation(0.0f, 0.0001f * dt, 0.0f);
 
     if (keyboard.KeyIsPressed('W')) {
         gfx.camera.AdjustPosition(DX::XMVectorScale(gfx.camera.GetForwardVector(), cameraSpeed));
@@ -206,8 +208,22 @@ void Engine::Update() {
     if (keyboard.KeyIsPressed(VK_LSHIFT)) {
         gfx.camera.AdjustPosition(0.0f, -cameraSpeed, 0.0f);
     }
+    static bool prevI = false;
+    bool curI = keyboard.KeyIsPressed('I');
+
+    if (curI && !prevI) {
+        renderMode = (renderMode == RenderMode::Instanced)
+                         ? RenderMode::NonInstanced
+                         : RenderMode::Instanced;
+
+        const char *name = (renderMode == RenderMode::Instanced) ? "Instanced" : "NonInstanced";
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "Render Mode: %s", name);
+        ErrorLogger::Log(buf);
+    }
+    prevI = curI;
 }
 
 void Engine::RenderFrame() {
-    gfx.RenderFrame();
+    gfx.RenderFrame(renderMode);
 }
