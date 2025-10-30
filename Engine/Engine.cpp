@@ -178,7 +178,7 @@ void Engine::Update() {
 
     while (!mouse.EventBufferIsEmpty()) {
         MouseEvent me = mouse.ReadEvent();
-        if (mouse.IsRightDown() || keyboard.KeyIsPressed('Q')) {
+        if (mouse.IsRightDown()) {
             if (me.GetType() == MouseEvent::EventType::RAW_MOVE) {
                 gfx.camera.AdjustRotation((float) me.GetPosY() * 0.01f, (float) me.GetPosX() * 0.01f, 0);
             }
@@ -211,9 +211,9 @@ void Engine::Update() {
 
     if (keyboard.KeyIsPressed('C')) {
         DX::XMVECTOR lightPosition = gfx.camera.GetPositionVector();
-        lightPosition = DX::XMVectorAdd(gfx.camera.GetForwardVector(false), lightPosition);
-        gfx.light.SetPosition(lightPosition);
-        gfx.light.SetRotation(gfx.camera.GetRotationFloat3());
+        lightPosition = DX::XMVectorAdd(gfx.camera.GetForwardVector(), lightPosition);
+        gfx.pointLight->SetPosition(lightPosition);
+        gfx.pointLight->SetRotation(gfx.camera.GetRotationFloat3());
     }
 
 

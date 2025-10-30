@@ -1,18 +1,46 @@
 #ifndef MY_ENGINE_LIGHT_H
 #define MY_ENGINE_LIGHT_H
 
-
 #include "GameObject.h"
+
+enum class LightType { Directional, Point };
 
 class Light : public GameObject {
 public:
-    bool Initialize(ID3D11Device *device, ID3D11DeviceContext *deviceContext,
-                    ConstantBuffer<CB_VS_vertexshader> &cbuffer);
+    bool enabled = true;
+    DX::XMFLOAT3 color = {1, 1, 1};
+    float strength = 1.0f;
 
-    DirectX::XMFLOAT3 lightColor = DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f);
-    float lightStrength = 1.0f;
-    float attenuation_a = 1.0f;
-    float attenuation_b = 0.01f;
-    float attenuation_c = 0.001f;
+    virtual LightType type() const = 0;
 };
+
+class DirectionalLight : public Light {
+public:
+    DX::XMFLOAT3 direction = {0, -1, 1};
+    LightType type() const override { return LightType::Directional; }
+    float lightStrength = 0.5f;
+
+    DirectionalLightGPU moveToGPU() const;
+};
+
+class PointLight: public Light {
+public:
+    DX::XMFLOAT3 atten = DX::XMFLOAT3{1.0f, 0.01f, 0.001f};
+    LightType type() const override { return LightType::Point; }
+    PointLightGPU moveToGPU() const;
+};
+
+
+// class SpotLight : public Light {
+// public:
+//     DX::XMFLOAT3 direction;
+//     float innerCos;
+//     float outerCos;
+//
+//     float attenuation_a = 1.0f;
+//     float attenuation_b = 0.01f;
+//     float attenuation_c = 0.001f;
+//
+// };
+
 #endif //MY_ENGINE_LIGHT_H

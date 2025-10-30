@@ -1,4 +1,6 @@
 #include "Graphics.h"
+#include <filesystem>
+
 
 bool Graphics::Initialize(HWND hwnd, int width, int height) {
     windowWidth = width;
@@ -17,14 +19,32 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
 }
 
 void Graphics::RenderFrame(RenderMode mode) {
-    lightBuffer.data.dynamicLightColor = light.lightColor;
-    lightBuffer.data.dynamicLightStrength = light.lightStrength;
-    lightBuffer.data.dynamicLightPosition = light.GetPositionFloat3();
-    lightBuffer.data.dynamicLightAttenuation_a = light.attenuation_a;
-    lightBuffer.data.dynamicLightAttenuation_b = light.attenuation_b;
-    lightBuffer.data.dynamicLightAttenuation_c = light.attenuation_c;
-    lightBuffer.ApplyChanges();
-    deviceContext->PSSetConstantBuffers(0, 1, lightBuffer.GetAddressOf());
+    lights.uploadAndBind(deviceContext.Get());
+    // lightBuffer.data.dirLightCount = 1;
+    // lightBuffer.data.pointLightCount = 0;
+    // lightBuffer.ApplyChanges();
+    //
+    // DirectionalLightGPU dirLightGPU{};
+    // dirLightGPU.color = directionalLight.lightColor;
+    // dirLightGPU.dir = directionalLight.direction;
+    // dirLightGPU.strength = directionalLight.lightStrength;
+    //
+    // directionalLightBuffer.data.lights[0] = dirLightGPU;
+    // directionalLightBuffer.ApplyChanges();
+    //
+    // PointLightGPU pointLightGPU{};
+    // pointLightGPU.color = pointLight.lightColor;
+    // pointLightGPU.strength = pointLight.lightStrength;
+    // pointLightGPU.atten = pointLight.atten;
+    // pointLightGPU.position = pointLight.GetPositionFloat3();
+    //
+    // pointLightBuffer.data.lights[0] = pointLightGPU;
+    //
+    // pointLightBuffer.ApplyChanges();
+    //
+    // deviceContext->PSSetConstantBuffers(0, 1, lightBuffer.GetAddressOf());
+    // deviceContext->PSSetConstantBuffers(1, 1, directionalLightBuffer.GetAddressOf());
+    // deviceContext->PSSetConstantBuffers(2, 1, pointLightBuffer.GetAddressOf());
 
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -42,7 +62,7 @@ void Graphics::RenderFrame(RenderMode mode) {
     deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 2.5f, 2.6f);
-    geometry.submitGridDynamic(RenderMode::NonInstanced, light, lightbulbKeys, 1, 1, 2.5f, 2.6f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, *pointLight, lightbulbKeys, 1, 1, 2.5f, 2.6f);
 
     geometry.RenderAll();
     swapchain->Present(0, NULL);
@@ -216,18 +236,18 @@ bool Graphics::InitializeShaders() {
 
     UINT numElements = ARRAYSIZE(layout);
 
-    if (!vertexshader.Initialize(device, L"../Shaders/shader_vs.cso", layout, numElements))
+    if (!vertexshader_inst.Initialize(device, L"../shaders_bin/vs_instanced.cso", layout, numElements))
         return false;
 
-    if (!pixelshader.Initialize(device, L"../Shaders/shader_ps.cso"))
+    if (!pixelshader_light.Initialize(device, L"../shaders_bin/ps_light.cso"))
         return false;
 
-    if (!pixelshader_nolight.Initialize(device, L"../Shaders/shader_ps_nolight.cso"))
+    if (!pixelshader_nolight.Initialize(device, L"../shaders_bin/ps_nolight.cso"))
         return false;
 
-    program.vs = vertexshader.GetShader();
-    program.ps = pixelshader_nolight.GetShader();
-    program.il = vertexshader.GetInputLayout();
+    program_inst.vs = vertexshader_inst.GetShader();
+    program_inst.ps = pixelshader_light.GetShader();
+    program_inst.il = vertexshader_inst.GetInputLayout();
 
     D3D11_INPUT_ELEMENT_DESC layoutNoInst[] = {
         {
@@ -246,15 +266,15 @@ bool Graphics::InitializeShaders() {
 
     numElements = ARRAYSIZE(layoutNoInst);
 
-    if (!vertexshader_not_inst.Initialize(device, L"../Shaders/shader_vs_not_instanced.cso", layoutNoInst,
+    if (!vertexshader_not_inst.Initialize(device, L"../shaders_bin/vs_not_instanced.cso", layoutNoInst,
                                           numElements)) {
         ErrorLogger::Log("Failed to initialize vertex shader.");
         return false;
     }
 
-    programNotInstanced.vs = vertexshader_not_inst.GetShader();
-    programNotInstanced.ps = pixelshader_nolight.GetShader();
-    programNotInstanced.il = vertexshader_not_inst.GetInputLayout();
+    program_not_inst.vs = vertexshader_not_inst.GetShader();
+    program_not_inst.ps = pixelshader_light.GetShader();
+    program_not_inst.il = vertexshader_not_inst.GetInputLayout();
 
     return true;
 }
@@ -264,17 +284,58 @@ bool Graphics::InitializeScene() {
         HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
 
-        hr = lightBuffer.Initialize(device.Get(), deviceContext.Get());
-        COM_ERROR_IF_FAILED(hr, "Failed to initialize light buffer.");
+        hr = lights.InitializeBuffers(device.Get(), deviceContext.Get());
 
-        lightBuffer.data.ambientLightColor = DX::XMFLOAT3(1.0f, 1.0f, 1.0f);
-        lightBuffer.data.ambientLightStrength = 0.0f;
+        lights.ambientColor = {1.0f, 1.0f, 1.0f};
+        lights.ambientStrength = 0.06f;
+
+        DirectionalLight d{};
+
+        d.enabled = true;
+        d.color = {1.0f, 0.97f, 0.90f};
+        d.strength = 1.0f;
+        d.direction = {0.0f, -1.0f, 1.0f};
+
+        lights.directionals.emplace_back(d);
+        directionalLight = &lights.directionals.back();
+
+        PointLight p{};
+
+        p.enabled = true;
+        p.color = {1.0f, 0.95f, 0.8f};
+        p.strength = 2.0f;
+        p.atten = {1.0f, 0.045f, 0.0075f};
+
+        std::string filePath = "../Data/Objects/lightbulb/light.fbx";
+        if (!p.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+        p.SetPosition(0.0f, 2.0f, 10.0f);
+        p.SetScale(1.5f, 1.5f, 1.5f);
+
+        lightbulbKeys = geometry.RegisterModel(p.GetModel(), &program_not_inst);
+
+        lights.points.emplace_back(p);
+        pointLight = &lights.points.back();
+
+
+        // hr = lightBuffer.Initialize(device.Get(), deviceContext.Get());
+        // COM_ERROR_IF_FAILED(hr, "Failed to initialize light buffer.");
+        //
+        // lightBuffer.data.ambientColor = DX::XMFLOAT3(1.0f, 1.0f, 1.0f);
+        // lightBuffer.data.ambientStrength = 0.0f;
+
+        // hr = directionalLightBuffer.Initialize(device.Get(), deviceContext.Get());
+        // COM_ERROR_IF_FAILED(hr, "Failed to initialize directional light buffer.");
+        //
+        // hr = pointLightBuffer.Initialize(device.Get(), deviceContext.Get());
+        // COM_ERROR_IF_FAILED(hr, "Failed to initialize point light buffer.");
 
         geometry.Initialize(device.Get(), deviceContext.Get());
 
 
-
-        std::string filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
+        filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
 
         if (!cube.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
@@ -286,7 +347,7 @@ bool Graphics::InitializeScene() {
         cube.SetScale(0.5f, 0.5f, 0.5f);
 
 
-        cubeKeys = geometry.RegisterModel(cube.GetModel(), &program);
+        cubeKeys = geometry.RegisterModel(cube.GetModel(), &program_inst);
         // cubeKeysNonInst = geometry.RegisterModel(cube.GetModel(), &programNotInstanced);
 
 
@@ -297,7 +358,7 @@ bool Graphics::InitializeScene() {
             return false;
         }
 
-        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program);
+        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program_inst);
 
         amogus.SetPosition(0.0f, 0.0f, 40.0f);
 
@@ -310,7 +371,7 @@ bool Graphics::InitializeScene() {
         }
 
 
-        girlieKeys = geometry.RegisterModel(girlie.GetModel(), &programNotInstanced);
+        girlieKeys = geometry.RegisterModel(girlie.GetModel(), &program_not_inst);
 
         girlie.SetPosition(0.0f, 5.0f, 50.0f);
         girlie.SetScale(0.2f, 0.2f, 0.2f);
@@ -318,15 +379,15 @@ bool Graphics::InitializeScene() {
 
         // filePath = "../Data/Objects/lightbulb/light.fbx";
 
-        if (!light.Initialize(device.Get(), deviceContext.Get(), constantBuffer)) {
-            ErrorLogger::Log("Model Light loading failed!");
-            return false;
-        }
-
-        lightbulbKeys = geometry.RegisterModel(light.GetModel(), &programNotInstanced);
-
-        light.SetPosition(0.0f, 2.0f, 10.0f);
-        light.SetScale(1.5f, 1.5f, 1.5f);
+        // if (!pointLight.Initialize(device.Get(), deviceContext.Get(), constantBuffer)) {
+        //     ErrorLogger::Log("Model Light loading failed!");
+        //     return false;
+        // }
+        //
+        // lightbulbKeys = geometry.RegisterModel(pointLight.GetModel(), &program_not_inst);
+        //
+        // pointLight.SetPosition(0.0f, 2.0f, 10.0f);
+        // pointLight.SetScale(1.5f, 1.5f, 1.5f);
 
 
         Microsoft::WRL::ComPtr<ID3D11Resource> texRes;
@@ -339,7 +400,7 @@ bool Graphics::InitializeScene() {
         MeshCPU planeMesh = ProceduralMesh::Plane(400.0f, 400.0f,
                                                   40.0f, 40.0f);
 
-        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get(), &programNotInstanced);
+        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get(), &program_not_inst);
 
         camera.SetPosition(0.0f, 5.0f, -5.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
