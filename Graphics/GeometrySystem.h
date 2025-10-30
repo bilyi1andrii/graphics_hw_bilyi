@@ -41,12 +41,12 @@ namespace ProceduralMesh {
 
 struct BatchKey {
     ProgramHandle program;
-    std::shared_ptr<MeshGpu> mesh;
-    std::shared_ptr<Material> material;
+    MeshGpu *mesh = nullptr;
+    Material *material = nullptr;
 
     bool operator==(const BatchKey &o) const {
         return program.vs == o.program.vs && program.ps == o.program.ps && program.il == o.program.il
-               && mesh.get() == o.mesh.get() && material.get() == o.material.get();
+               && mesh == o.mesh && material == o.material;
     }
 };
 
@@ -66,10 +66,14 @@ enum class ObjectType { Static, Dynamic };
 
 class GeometrySystem {
 public:
+    GeometrySystem() = default;
+    ~GeometrySystem() { destroyAll(); }
+    GeometrySystem(const GeometrySystem &) = delete;
+    GeometrySystem &operator=(const GeometrySystem &) = delete;
+
     void submitGridDynamic(RenderMode mode, const GameObject &go, const std::vector<BatchKey> &keys,
                            int rows, int cols, float spacingX,
                            float spacingZ);
-
     void submitGridStatic(RenderMode mode, const GameObject &go, const std::vector<BatchKey> &keys,
                           int rows, int cols, float spacingX,
                           float spacingZ);
@@ -79,25 +83,38 @@ public:
     std::vector<BatchKey> RegisterModel(const Model &model, ProgramHandle *prog);
 
     void AddInstance(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
-
     void AddStatic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
 
     void Render(RenderMode mode);
-
     void RenderAll() {
         Render(RenderMode::Instanced);
         Render(RenderMode::NonInstanced);
     };
 
+    BatchKey RegisterCPU(
+       ID3D11Device *device,
+       const MeshCPU &mesh,
+       ID3D11ShaderResourceView *albedoSRV,
+       ProgramHandle *prog);
+
     ConstantBuffer<ObjectCB> objectCB;
 
-    BatchKey RegisterCPU(
-        ID3D11Device *device,
-        const MeshCPU &mesh,
-        ID3D11ShaderResourceView *albedoSRV,
-        ProgramHandle *prog);
-
 private:
+    MeshGpu* makeMesh() { meshPool.push_back(new MeshGpu()); return meshPool.back(); }
+    Material* makeMat() { materialPool.push_back(new Material()); return materialPool.back(); }
+
+    void destroyAll() {
+        bucketsInstancedDynamic.clear();
+        bucketsInstancedStatic.clear();
+        bucketsNonInstancedDynamic.clear();
+        bucketsNonInstancedStatic.clear();
+
+        for (auto* p: meshPool) delete p;
+        for (auto* p: materialPool) delete p;
+        meshPool.clear();
+        materialPool.clear();
+    }
+
     std::vector<BatchBucket> &bucketsFor(RenderMode mode, ObjectType obj_type) {
         if (obj_type == ObjectType::Static)
             return (mode == RenderMode::Instanced) ? bucketsInstancedStatic : bucketsNonInstancedStatic;
@@ -140,9 +157,11 @@ private:
 
     std::vector<BatchBucket> bucketsInstancedDynamic;
     std::vector<BatchBucket> bucketsNonInstancedDynamic;
-
     std::vector<BatchBucket> bucketsInstancedStatic;
     std::vector<BatchBucket> bucketsNonInstancedStatic;
+
+    std::vector<MeshGpu*>    meshPool;
+    std::vector<Material*>   materialPool;
 };
 
 #endif //MY_ENGINE_GEOMETRYSYSTEM_H

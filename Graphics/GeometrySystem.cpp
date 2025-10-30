@@ -45,13 +45,13 @@ std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model, ProgramH
     out.reserve(ms.size());
 
     for (const auto &m: ms) {
-        auto mesh = std::make_shared<MeshGpu>();
+        auto mesh = makeMesh();
         mesh->vb = m.GetVB();
         mesh->ib = m.GetIB();
         mesh->indexCount = m.GetIndexCount();
         mesh->transformMatrix = m.GetTransformMatrix();
 
-        auto mat = std::make_shared<Material>();
+        auto mat = makeMat();
         mat->textures = m.GetTextures();
 
         out.push_back(BatchKey{*prog, mesh, mat});
@@ -59,22 +59,22 @@ std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model, ProgramH
     return out;
 }
 
-BatchKey GeometrySystem::RegisterCPU(
-    ID3D11Device *in_device,
-    const MeshCPU &meshCPU,
-    ID3D11ShaderResourceView *albedoSRV,
-    ProgramHandle *prog) {
-    auto mesh = std::make_shared<MeshGpu>();
+BatchKey GeometrySystem::RegisterCPU(ID3D11Device *in_device,
+                                     const MeshCPU &meshCPU,
+                                     ID3D11ShaderResourceView *albedoSRV,
+                                     ProgramHandle *prog) {
     VertexBuffer<Vertex> tmpVB;
     tmpVB.Initialize(in_device, meshCPU.vertices.data(), (UINT) meshCPU.vertices.size());
     IndexBuffer tmpIB;
     tmpIB.Initialize(in_device, meshCPU.indices.data(), (UINT) meshCPU.indices.size());
 
+    MeshGpu* mesh = makeMesh();
     mesh->vb = tmpVB.Get();
     mesh->ib = tmpIB.Get();
     mesh->indexCount = tmpIB.IndexCount();
+    mesh->transformMatrix = DX::XMMatrixIdentity();
 
-    auto mat = std::make_shared<Material>();
+    Material* mat = makeMat();
     Texture t;
     t.SetFromSRV(albedoSRV);
     mat->textures.push_back(t);
@@ -129,7 +129,7 @@ void GeometrySystem::Render(RenderMode mode) {
             if (srv0)
                 deviceContext->PSSetShaderResources(0, 1, &srv0);
             else {
-                ID3D11ShaderResourceView* nullSRV = nullptr;
+                ID3D11ShaderResourceView *nullSRV = nullptr;
                 deviceContext->PSSetShaderResources(0, 1, &nullSRV);
             }
             if (mode == RenderMode::Instanced) {
