@@ -19,8 +19,10 @@ public:
     Camera camera;
     GeometrySystem geometry;
 
-    PointLight* pointLight;
-    DirectionalLight* directionalLight;
+    LightManager lights;
+    size_t pointLight;
+    size_t pointLight1;
+    size_t spotLight;
 
     GameObject cube;
     GameObject amogus;
@@ -68,7 +70,6 @@ private:
     BatchKey groundKey{};
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
 
-    LightManager lights;
 
 };
 

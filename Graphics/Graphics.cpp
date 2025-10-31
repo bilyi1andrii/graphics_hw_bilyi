@@ -19,33 +19,20 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
 }
 
 void Graphics::RenderFrame(RenderMode mode) {
-    lights.uploadAndBind(deviceContext.Get());
-    // lightBuffer.data.dirLightCount = 1;
-    // lightBuffer.data.pointLightCount = 0;
-    // lightBuffer.ApplyChanges();
+    // auto camPos = camera.GetPositionFloat3(); // world space
+    // // Option A: exactly at the camera
+    // lights.spots[spotLight].SetPosition(camPos);
     //
-    // DirectionalLightGPU dirLightGPU{};
-    // dirLightGPU.color = directionalLight.lightColor;
-    // dirLightGPU.dir = directionalLight.direction;
-    // dirLightGPU.strength = directionalLight.lightStrength;
+    // DirectX::XMVECTOR f = DirectX::XMVector3Normalize(camera.GetForwardVector());
     //
-    // directionalLightBuffer.data.lights[0] = dirLightGPU;
-    // directionalLightBuffer.ApplyChanges();
+    // // convert to XMFLOAT3
+    // DirectX::XMFLOAT3 f3;
+    // DirectX::XMStoreFloat3(&f3, f);
     //
-    // PointLightGPU pointLightGPU{};
-    // pointLightGPU.color = pointLight.lightColor;
-    // pointLightGPU.strength = pointLight.lightStrength;
-    // pointLightGPU.atten = pointLight.atten;
-    // pointLightGPU.position = pointLight.GetPositionFloat3();
-    //
-    // pointLightBuffer.data.lights[0] = pointLightGPU;
-    //
-    // pointLightBuffer.ApplyChanges();
-    //
-    // deviceContext->PSSetConstantBuffers(0, 1, lightBuffer.GetAddressOf());
-    // deviceContext->PSSetConstantBuffers(1, 1, directionalLightBuffer.GetAddressOf());
-    // deviceContext->PSSetConstantBuffers(2, 1, pointLightBuffer.GetAddressOf());
+    // // assign
+    // lights.spots[spotLight].direction = f3;
 
+    lights.uploadAndBind(deviceContext.Get());
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
@@ -62,7 +49,8 @@ void Graphics::RenderFrame(RenderMode mode) {
     deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 2.5f, 2.6f);
-    geometry.submitGridDynamic(RenderMode::NonInstanced, *pointLight, lightbulbKeys, 1, 1, 2.5f, 2.6f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.points[pointLight], lightbulbKeys, 1, 1, 2.5f, 2.6f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.points[pointLight1], lightbulbKeys, 1, 1, 2.5f, 2.6f);
 
     geometry.RenderAll();
     swapchain->Present(0, NULL);
@@ -284,7 +272,10 @@ bool Graphics::InitializeScene() {
         HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
 
+        geometry.Initialize(device.Get(), deviceContext.Get());
+
         hr = lights.InitializeBuffers(device.Get(), deviceContext.Get());
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize light buffer.");
 
         lights.ambientColor = {1.0f, 1.0f, 1.0f};
         lights.ambientStrength = 0.06f;
@@ -297,7 +288,6 @@ bool Graphics::InitializeScene() {
         d.direction = {0.0f, -1.0f, 1.0f};
 
         lights.directionals.emplace_back(d);
-        directionalLight = &lights.directionals.back();
 
         PointLight p{};
 
@@ -316,23 +306,30 @@ bool Graphics::InitializeScene() {
 
         lightbulbKeys = geometry.RegisterModel(p.GetModel(), &program_not_inst);
 
+        pointLight = lights.points.size();
         lights.points.emplace_back(p);
-        pointLight = &lights.points.back();
 
+        p.SetPosition(10.0f, 2.0f, 10.0f);
+        p.SetScale(1.5f, 1.5f, 1.5f);
 
-        // hr = lightBuffer.Initialize(device.Get(), deviceContext.Get());
-        // COM_ERROR_IF_FAILED(hr, "Failed to initialize light buffer.");
-        //
-        // lightBuffer.data.ambientColor = DX::XMFLOAT3(1.0f, 1.0f, 1.0f);
-        // lightBuffer.data.ambientStrength = 0.0f;
+        pointLight1 = lights.points.size();
+        lights.points.emplace_back(p);
 
-        // hr = directionalLightBuffer.Initialize(device.Get(), deviceContext.Get());
-        // COM_ERROR_IF_FAILED(hr, "Failed to initialize directional light buffer.");
-        //
-        // hr = pointLightBuffer.Initialize(device.Get(), deviceContext.Get());
-        // COM_ERROR_IF_FAILED(hr, "Failed to initialize point light buffer.");
+        SpotLight s{};
+        s.enabled = true;
+        s.color = {1.0f, 0.95f, 0.8f};
+        s.strength = 3.0f;
+        s.atten = {1.0f, 0.045f, 0.0075f};
+        s.SetPosition(5.0f, 3.0f, 12.0f);
+        s.direction = {-0.3f, -1.0f, -0.2f};
 
-        geometry.Initialize(device.Get(), deviceContext.Get());
+        float innerDeg = 18.0f, outerDeg = 28.0f;
+        s.innerCos = cosf(DirectX::XMConvertToRadians(innerDeg));
+        s.outerCos = cosf(DirectX::XMConvertToRadians(outerDeg));
+        s.innerCos = std::max(s.innerCos, s.outerCos);
+
+        spotLight = lights.spots.size();
+        lights.spots.emplace_back(std::move(s));
 
 
         filePath = "../Data/Objects/cube_mine/Grass_Block.obj";

@@ -212,8 +212,16 @@ void Engine::Update() {
     if (keyboard.KeyIsPressed('C')) {
         DX::XMVECTOR lightPosition = gfx.camera.GetPositionVector();
         lightPosition = DX::XMVectorAdd(gfx.camera.GetForwardVector(), lightPosition);
-        gfx.pointLight->SetPosition(lightPosition);
-        gfx.pointLight->SetRotation(gfx.camera.GetRotationFloat3());
+        gfx.lights.spots[gfx.spotLight].SetPosition(lightPosition);
+        // gfx.lights.spots[gfx.spotLight].SetRotation(gfx.camera.GetRotationFloat3());
+
+        DirectX::XMVECTOR f = DirectX::XMVector3Normalize(gfx.camera.GetForwardVector());
+
+        // convert to XMFLOAT3
+        DirectX::XMFLOAT3 f3;
+        DirectX::XMStoreFloat3(&f3, f);
+        gfx.lights.spots[gfx.spotLight].direction = f3;
+
     }
 
 

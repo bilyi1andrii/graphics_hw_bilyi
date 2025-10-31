@@ -1,5 +1,6 @@
 #define MAX_DIR_LIGHTS 4
 #define MAX_POINT_LIGHTS 8
+#define MAX_SPOT_LIGHTS 4
 
 struct PS_IN
 {
@@ -27,13 +28,26 @@ struct PointLight
     float pad2;
 };
 
+struct SpotLight
+{
+    float3 position;
+    float strength;
+    float3 direction;
+    float innerCos;
+    float3 color;
+    float outerCos;
+    float3 atten;
+    float pad0;
+};
+
 cbuffer CB_Frame : register(b0)
 {
     float3 ambientColor;
     float ambientStrength;
     uint dirLightCount;
     uint pointLightCount;
-    float2 cbframe_pad;
+    uint spotLightCount;
+    float cbframe_pad;
 }
 
 cbuffer CB_DirectionalLights : register(b1)
@@ -45,6 +59,12 @@ cbuffer CB_PointLights : register(b2)
 {
     PointLight pointLights[MAX_POINT_LIGHTS];
 }
+
+cbuffer CB_SpotLights : register(b3)
+{
+    SpotLight spotLights[MAX_SPOT_LIGHTS];
+}
+
 
 Texture2D objTexture : register(t0);
 SamplerState objSamplerState : register(s0);
@@ -68,6 +88,23 @@ float3 CalcPoint(PointLight L, float3 N, float3 P)
     return ndotl * L.color * (L.strength * att);
 }
 
+float3 CalcSpot(SpotLight L, float3 N, float3 P)
+{
+    float3 vtol = normalize(L.position - P);
+    float dist = distance(L.position, P);
+
+    float ndotl = max(dot(N, vtol), 0.0);
+
+    float att = 1.0 / (L.atten.x + L.atten.y * dist + L.atten.z * dist * dist);
+
+    float theta = dot(normalize(L.direction), -vtol);
+
+    float denom = L.innerCos - L.outerCos;
+    float t = (theta - L.outerCos) / denom;
+
+    return ndotl * att * t * L.color * L.strength;
+}
+
 
 
 float4 main(PS_IN input) : SV_TARGET
@@ -85,7 +122,14 @@ float4 main(PS_IN input) : SV_TARGET
         lighting += CalcPoint(pointLights[j], input.inNormal, input.inWorldPos);
     }
 
+    for (uint k = 0; k < spotLightCount && k < MAX_SPOT_LIGHTS; k++)
+    {
+        lighting += CalcSpot(spotLights[k], input.inNormal, input.inWorldPos);
+    }
+
+
     float3 finalColor = sampleColor * lighting;
 
     return float4(finalColor, 1.0);
+
 }

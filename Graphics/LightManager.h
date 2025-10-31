@@ -13,6 +13,7 @@ public:
 
     std::vector<DirectionalLight> directionals;
     std::vector<PointLight> points;
+    std::vector<SpotLight> spots;
 
     HRESULT InitializeBuffers(ID3D11Device *dev, ID3D11DeviceContext *ctx);
     void uploadAndBind(ID3D11DeviceContext *ctx);
@@ -21,6 +22,7 @@ private:
     ConstantBuffer<CB_PS_lighting> lightBuffer;
     ConstantBuffer<CB_PS_DirectionalLights> directionalLightBuffer;
     ConstantBuffer<CB_PS_PointLights> pointLightBuffer;
+    ConstantBuffer<CB_PS_SpotLights> spotLightBuffer;
 };
 
 #endif //MY_ENGINE_LIGHTMANAGER_H

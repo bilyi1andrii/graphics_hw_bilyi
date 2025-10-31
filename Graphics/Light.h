@@ -3,7 +3,7 @@
 
 #include "GameObject.h"
 
-enum class LightType { Directional, Point };
+enum class LightType { Directional, Point, SpotLight };
 
 class Light : public GameObject {
 public:
@@ -31,16 +31,15 @@ public:
 };
 
 
-// class SpotLight : public Light {
-// public:
-//     DX::XMFLOAT3 direction;
-//     float innerCos;
-//     float outerCos;
-//
-//     float attenuation_a = 1.0f;
-//     float attenuation_b = 0.01f;
-//     float attenuation_c = 0.001f;
-//
-// };
+class SpotLight : public Light {
+public:
+    LightType type() const override { return LightType::SpotLight; }
+    SpotLightGPU moveToGPU() const;
+
+    DX::XMFLOAT3 direction;
+    float innerCos;
+    float outerCos;
+    DX::XMFLOAT3 atten = DX::XMFLOAT3{1.0f, 0.01f, 0.001f};
+};
 
 #endif //MY_ENGINE_LIGHT_H
