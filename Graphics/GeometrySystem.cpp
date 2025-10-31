@@ -101,7 +101,7 @@ void GeometrySystem::AddObject(RenderMode mode, ObjectType obj_type, const Batch
     bucket.instances.push_back({world});
 }
 
-void GeometrySystem::AddInstance(RenderMode p, const BatchKey &k, const DX::XMFLOAT4X4 &w) {
+void GeometrySystem::AddDynamic(RenderMode p, const BatchKey &k, const DX::XMFLOAT4X4 &w) {
     AddObject(p, ObjectType::Dynamic, k, w);
 }
 
@@ -136,10 +136,13 @@ void GeometrySystem::Render(RenderMode mode) {
                 ID3D11ShaderResourceView *nullSRV = nullptr;
                 deviceContext->PSSetShaderResources(0, 1, &nullSRV);
             }
-            materialCB.data.emissiveColor = key.material->emissiveColor;
-            materialCB.data.emissiveStrength = key.material->emissiveStrength;
-            materialCB.ApplyChanges();
-            deviceContext->PSSetConstantBuffers(5, 1, materialCB.GetAddressOf());
+            float emissiveStrength = key.material->emissiveStrength;
+            if (emissiveStrength > 0.0f) {
+                materialCB.data.emissiveColor = key.material->emissiveColor;
+                materialCB.data.emissiveStrength = key.material->emissiveStrength;
+                materialCB.ApplyChanges();
+                deviceContext->PSSetConstantBuffers(5, 1, materialCB.GetAddressOf());
+            }
             if (mode == RenderMode::Instanced) {
                 const UINT instCount = static_cast<UINT>(bucket.instances.size());
                 if (instCount == 0) continue;

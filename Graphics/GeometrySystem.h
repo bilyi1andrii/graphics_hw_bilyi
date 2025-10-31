@@ -84,7 +84,7 @@ public:
 
     std::vector<BatchKey> RegisterModel(const Model &model, ProgramHandle *prog);
 
-    void AddInstance(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
+    void AddDynamic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
     void AddStatic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
 
     void Render(RenderMode mode);

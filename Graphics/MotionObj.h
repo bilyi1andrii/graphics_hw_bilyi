@@ -57,6 +57,8 @@ public:
 
     DX::XMVECTOR GetLeftVector() const;
 
+    static DX::XMFLOAT3 ConvertToFloat3(const DX::XMVECTOR &v);
+
 protected:
     void UpdateDirectionVectors();
 

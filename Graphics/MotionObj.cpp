@@ -142,3 +142,9 @@ DX::XMVECTOR MotionObj::GetBackwardVector() const {
 DX::XMVECTOR MotionObj::GetLeftVector() const {
     return DX::XMVectorNegate(vec_right);
 }
+
+DX::XMFLOAT3 MotionObj::ConvertToFloat3(const DX::XMVECTOR &v) {
+    DX::XMFLOAT3 out;
+    XMStoreFloat3(&out, v);
+    return out;
+}

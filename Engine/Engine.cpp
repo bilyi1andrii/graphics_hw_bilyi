@@ -188,7 +188,7 @@ void Engine::Update() {
 
     const float cameraSpeed = 0.0125f * dt;
 
-    gfx.girlie.AdjustRotation(0.0f, 0.0001f * dt, 0.0f);
+    // gfx.girlie.AdjustRotation(0.0f, 0.0001f * dt, 0.0f);
 
     if (keyboard.KeyIsPressed('W')) {
         gfx.camera.AdjustPosition(DX::XMVectorScale(gfx.camera.GetForwardVector(), cameraSpeed));
@@ -212,16 +212,23 @@ void Engine::Update() {
     if (keyboard.KeyIsPressed('C')) {
         DX::XMVECTOR lightPosition = gfx.camera.GetPositionVector();
         lightPosition = DX::XMVectorAdd(gfx.camera.GetForwardVector(), lightPosition);
-        gfx.lights.spots[gfx.spotLight].SetPosition(lightPosition);
-        // gfx.lights.spots[gfx.spotLight].SetRotation(gfx.camera.GetRotationFloat3());
+        gfx.lights.spots[gfx.spotLight].
+                SetPosition(DX::XMVectorSubtract(lightPosition, DX::XMVECTOR{0.0f, 0.5f, 0.0f}));
 
         DirectX::XMVECTOR f = DirectX::XMVector3Normalize(gfx.camera.GetForwardVector());
 
-        // convert to XMFLOAT3
-        DirectX::XMFLOAT3 f3;
-        DirectX::XMStoreFloat3(&f3, f);
+        DX::XMFLOAT3 f3 = MotionObj::ConvertToFloat3(f);
         gfx.lights.spots[gfx.spotLight].direction = f3;
 
+
+        float yaw = std::atan2(f3.x, f3.z);
+
+        float pitch = -std::asin(f3.y);
+
+        float roll = 0.0f;
+
+        pitch += DX::XM_PIDIV2;
+        gfx.lights.spots[gfx.spotLight].SetRotation(pitch, yaw, roll);
     }
 
 

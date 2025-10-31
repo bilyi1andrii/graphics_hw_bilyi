@@ -40,10 +40,8 @@ void Graphics::RenderFrame(RenderMode mode) {
     constantBuffer.ApplyChanges();
     deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 
-    geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 2.5f, 2.6f);
-    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.points[pointLightBlue], sphereKeysBlue, 1, 1, 2.5f,
-                               2.6f);
-    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.points[pointLightRed], sphereKeysRed, 1, 1, 2.5f, 2.6f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
 
     geometry.RenderAll();
     swapchain->Present(0, NULL);
@@ -226,6 +224,10 @@ bool Graphics::InitializeShaders() {
     if (!pixelshader_nolight.Initialize(device, L"../shaders_bin/ps_nolight.cso"))
         return false;
 
+    if (!pixelshader_emissive.Initialize(device, L"../shaders_bin/ps_emissive.cso"))
+        return false;
+
+
     program_inst.vs = vertexshader_inst.GetShader();
     program_inst.ps = pixelshader_light.GetShader();
     program_inst.il = vertexshader_inst.GetInputLayout();
@@ -256,6 +258,10 @@ bool Graphics::InitializeShaders() {
     program_not_inst.vs = vertexshader_not_inst.GetShader();
     program_not_inst.ps = pixelshader_light.GetShader();
     program_not_inst.il = vertexshader_not_inst.GetInputLayout();
+
+    program_emissive.vs = vertexshader_not_inst.GetShader();
+    program_emissive.ps = pixelshader_emissive.GetShader();
+    program_emissive.il = vertexshader_not_inst.GetInputLayout();
 
     return true;
 }
@@ -291,7 +297,7 @@ bool Graphics::InitializeScene() {
 
         p.enabled = true;
         p.color = {0.0f, 0.0f, 1.0f};
-        p.strength = 2.0f;
+        p.strength = 1.2f;
         p.atten = {1.0f, 0.045f, 0.0075f};
 
         std::string filePath = "../Data/Objects/lightbulb/spheree.stl";
@@ -300,13 +306,13 @@ bool Graphics::InitializeScene() {
             return false;
         }
         p.GetModelNotConst().SetSolidDiffuseColor(Color(0, 0, 255));
-        p.SetPosition(-4.0f, 25.0f, 45.0f);
+        p.SetPosition(-4.0f, 25.0f, 47.0f);
         p.SetScale(0.01f, 0.01f, 0.01f);
 
-        sphereKeysBlue = geometry.RegisterModel(p.GetModel(), &program_not_inst);
-        for (auto& k: sphereKeysBlue) {
+        sphereKeysBlue = geometry.RegisterModel(p.GetModel(), &program_emissive);
+        for (auto &k: sphereKeysBlue) {
             k.material->emissiveColor = {0.0f, 0.0f, 1.0f};
-            k.material->emissiveStrength = 0.8f;
+            k.material->emissiveStrength = 1.2f;
         }
 
         pointLightBlue = lights.points.size();
@@ -315,7 +321,7 @@ bool Graphics::InitializeScene() {
 
         PointLight p1{};
         p1.enabled = true;
-        p1.strength = 2.0f;
+        p1.strength = 1.2f;
         p1.atten = {1.0f, 0.045f, 0.0075f};
         p1.color = {1.0f, 0.0f, 0.0f};
         if (!p1.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
@@ -323,14 +329,14 @@ bool Graphics::InitializeScene() {
             return false;
         }
         p1.GetModelNotConst().SetSolidDiffuseColor(Color(255, 0, 0));
-        p1.SetPosition(4.0f, 25.0f, 45.0f);
+        p1.SetPosition(4.0f, 25.0f, 47.0f);
         p1.SetScale(0.01f, 0.01f, 0.01f);
 
-        sphereKeysRed = geometry.RegisterModel(p1.GetModel(), &program_not_inst);
+        sphereKeysRed = geometry.RegisterModel(p1.GetModel(), &program_emissive);
 
-        for (auto& k: sphereKeysRed) {
+        for (auto &k: sphereKeysRed) {
             k.material->emissiveColor = {1.0f, 0.0f, 0.0f};
-            k.material->emissiveStrength = 0.8f;
+            k.material->emissiveStrength = 1.2f;
         }
 
         pointLightRed = lights.points.size();
@@ -340,18 +346,49 @@ bool Graphics::InitializeScene() {
         SpotLight s{};
         s.enabled = true;
         s.color = {1.0f, 0.95f, 0.8f};
-        s.strength = 0.9f;
+        s.strength = 1.5f;
         s.atten = {1.0f, 0.045f, 0.0075f};
-        s.SetPosition(5.0f, 3.0f, 12.0f);
-        s.direction = {-0.3f, -1.0f, -0.2f};
+        s.direction = {-0.3f, -1.0f, 1.2f};
 
         float innerDeg = 18.0f, outerDeg = 28.0f;
         s.innerCos = cosf(DirectX::XMConvertToRadians(innerDeg));
         s.outerCos = cosf(DirectX::XMConvertToRadians(outerDeg));
         s.innerCos = std::max(s.innerCos, s.outerCos);
 
+        filePath = "../Data/Objects/lightbulb/textures/flashlight.fbx";
+        if (!s.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        s.SetScale(0.02f, 0.02f, 0.02f);
+        s.SetRotation(DX::XM_PIDIV2, 0.0f, 0.0f);
+        s.SetPosition(5.0f, 3.0f, 12.0f);
+
+        spotLightKeys = geometry.RegisterModel(s.GetModel(), &program_not_inst);
+
         spotLight = lights.spots.size();
         lights.spots.emplace_back(std::move(s));
+
+        SpotLight s1 = s;
+        filePath = "../Data/Objects/lightbulb/spheree.stl";
+        if (!s1.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+        s1.GetModelNotConst().SetSolidDiffuseColor(Color(0, 255, 0));
+        s1.SetScale(0.01f, 0.01f, 0.01f);
+        s1.SetPosition(-5.0f, 3.0f, 12.0f);
+        s1.color = {0.0f, 1.0f, 0.0f};
+
+        sphereKeysGreen = geometry.RegisterModel(s1.GetModel(), &program_emissive);
+        spotLightGreen = lights.spots.size();
+        lights.spots.emplace_back(std::move(s1));
+
+        for (auto &k: sphereKeysGreen) {
+            k.material->emissiveColor = {0.0f, 1.0f, 0.0f};
+            k.material->emissiveStrength = 1.2f;
+        }
 
 
         filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
@@ -367,8 +404,6 @@ bool Graphics::InitializeScene() {
 
 
         cubeKeys = geometry.RegisterModel(cube.GetModel(), &program_inst);
-        // cubeKeysNonInst = geometry.RegisterModel(cube.GetModel(), &programNotInstanced);
-
 
         filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
 
@@ -394,7 +429,6 @@ bool Graphics::InitializeScene() {
 
         girlie.SetPosition(0.0f, 5.0f, 50.0f);
         girlie.SetScale(0.2f, 0.2f, 0.2f);
-        girlie.SetRotation(0.0f, DX::XM_PI, 0.0f);
 
 
         Microsoft::WRL::ComPtr<ID3D11Resource> texRes;
@@ -415,6 +449,14 @@ bool Graphics::InitializeScene() {
 
         geometry.submitGridStatic(RenderMode::Instanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
         geometry.submitGridStatic(RenderMode::Instanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
+
+        geometry.submitGridStatic(RenderMode::NonInstanced, lights.points[pointLightBlue], sphereKeysBlue, 1, 1, 0.0f,
+                                  0.0f);
+        geometry.submitGridStatic(RenderMode::NonInstanced, lights.points[pointLightRed], sphereKeysRed, 1, 1, 0.0f,
+                                  0.0f);
+
+        geometry.submitGridStatic(RenderMode::NonInstanced, lights.spots[spotLightGreen], sphereKeysGreen, 1, 1, 0.0f,
+                                  0.0f);
 
         DirectX::XMFLOAT4X4 WT{};
         DirectX::XMStoreFloat4x4(&WT,

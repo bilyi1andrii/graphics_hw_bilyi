@@ -23,6 +23,7 @@ public:
     size_t pointLightRed;
     size_t pointLightBlue;
     size_t spotLight;
+    size_t spotLightGreen;
 
     GameObject cube;
     GameObject amogus;
@@ -45,9 +46,11 @@ private:
 
     PixelShader pixelshader_light;
     PixelShader pixelshader_nolight;
+    PixelShader pixelshader_emissive;
 
     ProgramHandle program_inst;
     ProgramHandle program_not_inst;
+    ProgramHandle program_emissive;
 
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
     ConstantBuffer<CB_PS_CameraPosition> cameraPositionBuffer;
@@ -68,6 +71,8 @@ private:
     std::vector<BatchKey> girlieKeys;
     std::vector<BatchKey> sphereKeysBlue;
     std::vector<BatchKey> sphereKeysRed;
+    std::vector<BatchKey> sphereKeysGreen;
+    std::vector<BatchKey> spotLightKeys;
 
     BatchKey groundKey{};
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;

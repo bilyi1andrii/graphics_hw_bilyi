@@ -68,11 +68,6 @@ cbuffer CB_CameraPosition : register(b4)
     float camera_pad;
 }
 
-cbuffer CB_Material : register(b5)
-{
-    float3 emissiveColor;
-    float emissiveStrength;
-}
 
 Texture2D objTexture : register(t0);
 SamplerState objSamplerState : register(s0);
@@ -155,8 +150,6 @@ float4 main(PS_IN input) : SV_TARGET
 
 
     float3 finalColor = sampleColor * lighting;
-
-    finalColor += emissiveColor * emissiveStrength;
 
     return float4(finalColor, 1.0);
 
