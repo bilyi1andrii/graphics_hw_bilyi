@@ -19,18 +19,6 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
 }
 
 void Graphics::RenderFrame(RenderMode mode) {
-    // auto camPos = camera.GetPositionFloat3(); // world space
-    // // Option A: exactly at the camera
-    // lights.spots[spotLight].SetPosition(camPos);
-    //
-    // DirectX::XMVECTOR f = DirectX::XMVector3Normalize(camera.GetForwardVector());
-    //
-    // // convert to XMFLOAT3
-    // DirectX::XMFLOAT3 f3;
-    // DirectX::XMStoreFloat3(&f3, f);
-    //
-    // // assign
-    // lights.spots[spotLight].direction = f3;
 
     lights.uploadAndBind(deviceContext.Get());
 
@@ -287,7 +275,7 @@ bool Graphics::InitializeScene() {
         d.strength = 1.0f;
         d.direction = {0.0f, -1.0f, 1.0f};
 
-        lights.directionals.emplace_back(d);
+        lights.directional = d;
 
         PointLight p{};
 
@@ -373,18 +361,6 @@ bool Graphics::InitializeScene() {
         girlie.SetPosition(0.0f, 5.0f, 50.0f);
         girlie.SetScale(0.2f, 0.2f, 0.2f);
         girlie.SetRotation(0.0f, DX::XM_PI, 0.0f);
-
-        // filePath = "../Data/Objects/lightbulb/light.fbx";
-
-        // if (!pointLight.Initialize(device.Get(), deviceContext.Get(), constantBuffer)) {
-        //     ErrorLogger::Log("Model Light loading failed!");
-        //     return false;
-        // }
-        //
-        // lightbulbKeys = geometry.RegisterModel(pointLight.GetModel(), &program_not_inst);
-        //
-        // pointLight.SetPosition(0.0f, 2.0f, 10.0f);
-        // pointLight.SetScale(1.5f, 1.5f, 1.5f);
 
 
         Microsoft::WRL::ComPtr<ID3D11Resource> texRes;

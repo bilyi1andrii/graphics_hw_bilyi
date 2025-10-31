@@ -24,11 +24,10 @@ HRESULT LightManager::InitializeBuffers(ID3D11Device *dev, ID3D11DeviceContext *
 }
 
 void LightManager::uploadAndBind(ID3D11DeviceContext *ctx) {
-    UINT dirCount = 0;
-    for (auto &d: directionals) {
-        if (!d.enabled) continue;
-        if (dirCount >= MAX_DIR_LIGHTS) break;
-        directionalLightBuffer.data.lights[dirCount++] = d.moveToGPU();
+    if (directional.enabled) {
+        directionalLightBuffer.data.dirDirection = directional.direction;
+        directionalLightBuffer.data.dirStrength = directional.strength;
+        directionalLightBuffer.data.dirColor = directional.color;
     }
 
     UINT pointCount = 0;
@@ -48,7 +47,6 @@ void LightManager::uploadAndBind(ID3D11DeviceContext *ctx) {
 
     lightBuffer.data.ambientColor = ambientColor;
     lightBuffer.data.ambientStrength = ambientStrength;
-    lightBuffer.data.dirLightCount = dirCount;
     lightBuffer.data.pointLightCount = pointCount;
     lightBuffer.data.spotLightCount = spotCount;
 

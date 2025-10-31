@@ -1,7 +1,6 @@
 #ifndef D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H
 #define D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H
 
-#define MAX_DIR_LIGHTS 4
 #define MAX_POINT_LIGHTS 8
 #define MAX_SPOT_LIGHTS 4
 
@@ -19,18 +18,11 @@ struct ObjectCB {
 struct CB_PS_lighting {
     DX::XMFLOAT3 ambientColor;
     float ambientStrength;
-    UINT dirLightCount;
     UINT pointLightCount;
     UINT spotLightCount;
-    float cbframe_pad;
+    DX::XMFLOAT2 pad0;
 };
 
-struct DirectionalLightGPU {
-    DX::XMFLOAT3 dir;
-    float strength;
-    DX::XMFLOAT3 color;
-    float pad0;
-};
 
 struct PointLightGPU {
     DX::XMFLOAT3 position;
@@ -52,8 +44,11 @@ struct SpotLightGPU {
     float pad0;
 };
 
-struct CB_PS_DirectionalLights {
-    DirectionalLightGPU lights[MAX_DIR_LIGHTS];
+struct CB_PS_DirectionalLight {
+    DX::XMFLOAT3 dirDirection;
+    float dirStrength;
+    DX::XMFLOAT3 dirColor;
+    float pad0;
 };
 
 struct CB_PS_PointLights {

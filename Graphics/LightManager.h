@@ -11,7 +11,7 @@ public:
     DX::XMFLOAT3 ambientColor;
     float ambientStrength = 0.05f;
 
-    std::vector<DirectionalLight> directionals;
+    DirectionalLight directional;
     std::vector<PointLight> points;
     std::vector<SpotLight> spots;
 
@@ -20,7 +20,7 @@ public:
 
 private:
     ConstantBuffer<CB_PS_lighting> lightBuffer;
-    ConstantBuffer<CB_PS_DirectionalLights> directionalLightBuffer;
+    ConstantBuffer<CB_PS_DirectionalLight> directionalLightBuffer;
     ConstantBuffer<CB_PS_PointLights> pointLightBuffer;
     ConstantBuffer<CB_PS_SpotLights> spotLightBuffer;
 };

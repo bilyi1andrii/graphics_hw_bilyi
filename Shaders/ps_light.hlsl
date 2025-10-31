@@ -1,4 +1,3 @@
-#define MAX_DIR_LIGHTS 4
 #define MAX_POINT_LIGHTS 8
 #define MAX_SPOT_LIGHTS 4
 
@@ -10,13 +9,6 @@ struct PS_IN
     float3 inWorldPos : WORLD_POSITION;
 };
 
-struct DirectionalLight
-{
-    float3 dir;
-    float strength;
-    float3 color;
-    float pad0;
-};
 
 struct PointLight
 {
@@ -44,15 +36,17 @@ cbuffer CB_Frame : register(b0)
 {
     float3 ambientColor;
     float ambientStrength;
-    uint dirLightCount;
     uint pointLightCount;
     uint spotLightCount;
-    float cbframe_pad;
+    float2 cbframe_pad;
 }
 
-cbuffer CB_DirectionalLights : register(b1)
+cbuffer CB_DirectionalLight : register(b1)
 {
-    DirectionalLight dirLights[MAX_DIR_LIGHTS];
+    float3 dirDirection;
+    float dirStrength;
+    float3 dirColor;
+    float pad0;
 }
 
 cbuffer CB_PointLights : register(b2)
@@ -70,11 +64,11 @@ Texture2D objTexture : register(t0);
 SamplerState objSamplerState : register(s0);
 
 
-float3 CalcDirectional(DirectionalLight L, float3 N)
+float3 CalcDirectional(float3 N)
 {
-    float3 l = normalize(L.dir);
+    float3 l = normalize(dirDirection);
     float ndotl = max(dot(N, -l), 0.0);
-    return ndotl * L.color * L.strength;
+    return ndotl * dirColor * dirStrength;
 }
 
 float3 CalcPoint(PointLight L, float3 N, float3 P)
@@ -100,7 +94,7 @@ float3 CalcSpot(SpotLight L, float3 N, float3 P)
     float theta = dot(normalize(L.direction), -vtol);
 
     float denom = L.innerCos - L.outerCos;
-    float t = (theta - L.outerCos) / denom;
+    float t = max((theta - L.outerCos) / denom, 0);
 
     return ndotl * att * t * L.color * L.strength;
 }
@@ -112,10 +106,7 @@ float4 main(PS_IN input) : SV_TARGET
     float3 sampleColor = objTexture.Sample(objSamplerState, input.uv);
     float3 lighting = ambientColor * ambientStrength;
 
-    for (uint i = 0; i < dirLightCount && i < MAX_DIR_LIGHTS; i++)
-    {
-        lighting += CalcDirectional(dirLights[i], input.inNormal);
-    }
+    lighting += CalcDirectional(input.inNormal);
 
     for (uint j = 0; j < pointLightCount && j < MAX_POINT_LIGHTS; j++)
     {

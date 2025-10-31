@@ -1,14 +1,5 @@
 #include "Light.h"
 
-
-DirectionalLightGPU DirectionalLight::moveToGPU() const {
-    DirectionalLightGPU g{};
-    g.dir = direction;
-    g.color = color;
-    g.strength = strength;
-    return g;
-}
-
 PointLightGPU PointLight::moveToGPU() const {
     PointLightGPU g{};
     g.position = GetPositionFloat3();
