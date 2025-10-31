@@ -19,7 +19,6 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
 }
 
 void Graphics::RenderFrame(RenderMode mode) {
-
     cameraPositionBuffer.data.position = camera.GetPositionFloat3();
     cameraPositionBuffer.ApplyChanges();
 
@@ -42,8 +41,9 @@ void Graphics::RenderFrame(RenderMode mode) {
     deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 2.5f, 2.6f);
-    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.points[pointLight], lightbulbKeys, 1, 1, 2.5f, 2.6f);
-    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.points[pointLight1], lightbulbKeys, 1, 1, 2.5f, 2.6f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.points[pointLightBlue], sphereKeysBlue, 1, 1, 2.5f,
+                               2.6f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.points[pointLightRed], sphereKeysRed, 1, 1, 2.5f, 2.6f);
 
     geometry.RenderAll();
     swapchain->Present(0, NULL);
@@ -282,7 +282,7 @@ bool Graphics::InitializeScene() {
 
         d.enabled = true;
         d.color = {1.0f, 0.97f, 0.90f};
-        d.strength = 1.0f;
+        d.strength = 0.3f;
         d.direction = {0.0f, -1.0f, 1.0f};
 
         lights.directional = d;
@@ -294,25 +294,48 @@ bool Graphics::InitializeScene() {
         p.strength = 2.0f;
         p.atten = {1.0f, 0.045f, 0.0075f};
 
-        std::string filePath = "../Data/Objects/lightbulb/light.fbx";
+        std::string filePath = "../Data/Objects/lightbulb/spheree.stl";
         if (!p.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
         }
-        p.SetPosition(0.0f, 2.0f, 10.0f);
-        p.SetScale(1.5f, 1.5f, 1.5f);
+        p.GetModelNotConst().SetSolidDiffuseColor(Color(0, 0, 255));
+        p.SetPosition(-4.0f, 25.0f, 45.0f);
+        p.SetScale(0.01f, 0.01f, 0.01f);
 
-        lightbulbKeys = geometry.RegisterModel(p.GetModel(), &program_not_inst);
+        sphereKeysBlue = geometry.RegisterModel(p.GetModel(), &program_not_inst);
+        for (auto& k: sphereKeysBlue) {
+            k.material->emissiveColor = {0.0f, 0.0f, 1.0f};
+            k.material->emissiveStrength = 0.8f;
+        }
 
-        pointLight = lights.points.size();
+        pointLightBlue = lights.points.size();
         lights.points.emplace_back(p);
 
-        p.SetPosition(10.0f, 2.0f, 10.0f);
-        p.SetScale(1.5f, 1.5f, 1.5f);
-        p.color = {1.0f, 0.0f, 0.0f};
 
-        pointLight1 = lights.points.size();
-        lights.points.emplace_back(p);
+        PointLight p1{};
+        p1.enabled = true;
+        p1.strength = 2.0f;
+        p1.atten = {1.0f, 0.045f, 0.0075f};
+        p1.color = {1.0f, 0.0f, 0.0f};
+        if (!p1.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+        p1.GetModelNotConst().SetSolidDiffuseColor(Color(255, 0, 0));
+        p1.SetPosition(4.0f, 25.0f, 45.0f);
+        p1.SetScale(0.01f, 0.01f, 0.01f);
+
+        sphereKeysRed = geometry.RegisterModel(p1.GetModel(), &program_not_inst);
+
+        for (auto& k: sphereKeysRed) {
+            k.material->emissiveColor = {1.0f, 0.0f, 0.0f};
+            k.material->emissiveStrength = 0.8f;
+        }
+
+        pointLightRed = lights.points.size();
+        lights.points.emplace_back(p1);
+
 
         SpotLight s{};
         s.enabled = true;

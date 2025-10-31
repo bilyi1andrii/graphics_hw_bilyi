@@ -14,6 +14,8 @@ public:
 
     const std::vector<Mesh> &Meshes() const;
 
+    void SetSolidDiffuseColor(Color c);
+
 private:
     std::vector<Mesh> meshes;
 

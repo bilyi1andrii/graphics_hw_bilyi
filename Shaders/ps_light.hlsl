@@ -68,6 +68,11 @@ cbuffer CB_CameraPosition : register(b4)
     float camera_pad;
 }
 
+cbuffer CB_Material : register(b5)
+{
+    float3 emissiveColor;
+    float emissiveStrength;
+}
 
 Texture2D objTexture : register(t0);
 SamplerState objSamplerState : register(s0);
@@ -78,11 +83,10 @@ float3 CalcDirectional(float3 N, float3 VD)
     float3 l = normalize(dirDirection);
     float ndotl = max(dot(N, -l), 0.0);
 
-    // float3 H = normalize(-l + VD);
+    float3 H = normalize(-l + VD);
 
-    // float specular = pow(max(dot(N, H), 0.0), shininess);
-    // return dirColor * dirStrength * (specular * specularColor + ndotl);
-	return dirColor * dirStrength * ndotl;
+    float specular = pow(max(dot(N, H), 0.0), shininess);
+    return dirColor * dirStrength * (specular * specularColor + ndotl);
 }
 
 float3 CalcPoint(PointLight L, float3 N, float3 WP, float3 VD)
@@ -97,28 +101,35 @@ float3 CalcPoint(PointLight L, float3 N, float3 WP, float3 VD)
 
     float att = 1.0 / (L.atten.x + L.atten.y * dist + L.atten.z * dist * dist);
 
-    return att * (ndotl * L.color * L.strength + specular * specularColor * L.color * L.strength);
+    return att * L.color * L.strength * (ndotl + specular * specularColor);
 }
 
 float3 CalcSpot(SpotLight L, float3 N, float3 WP, float3 VD)
 {
+    // Vector to light
     float3 vtol = normalize(L.position - WP);
+
+    // Distance to light
     float dist = distance(L.position, WP);
 
+    // How much aligned to light
     float ndotl = max(dot(N, vtol), 0.0);
 
+    // Half vector + specular
     float3 H = normalize(vtol + VD);
     float specular = pow(max(dot(N, H), 0.0), shininess);
 
-
+    // How intensity changes with distance
     float att = 1.0 / (L.atten.x + L.atten.y * dist + L.atten.z * dist * dist);
 
+    // Is pixel inside the viewing frustrum of a spotlight?
     float theta = dot(normalize(L.direction), -vtol);
 
+    // Smooth on edges
     float denom = L.innerCos - L.outerCos;
     float t = max((theta - L.outerCos) / denom, 0);
 
-    return att * t * (ndotl * L.color * L.strength + specular * specularColor * L.color * L.strength);
+    return att * t * L.color * L.strength * (ndotl + specular * specularColor);
 }
 
 
@@ -144,6 +155,8 @@ float4 main(PS_IN input) : SV_TARGET
 
 
     float3 finalColor = sampleColor * lighting;
+
+    finalColor += emissiveColor * emissiveStrength;
 
     return float4(finalColor, 1.0);
 

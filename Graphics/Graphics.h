@@ -20,8 +20,8 @@ public:
     GeometrySystem geometry;
 
     LightManager lights;
-    size_t pointLight;
-    size_t pointLight1;
+    size_t pointLightRed;
+    size_t pointLightBlue;
     size_t spotLight;
 
     GameObject cube;
@@ -66,7 +66,8 @@ private:
     std::vector<BatchKey> cubeKeys;
     std::vector<BatchKey> amogusKeys;
     std::vector<BatchKey> girlieKeys;
-    std::vector<BatchKey> lightbulbKeys;
+    std::vector<BatchKey> sphereKeysBlue;
+    std::vector<BatchKey> sphereKeysRed;
 
     BatchKey groundKey{};
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;

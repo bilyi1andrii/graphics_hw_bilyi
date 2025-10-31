@@ -67,5 +67,10 @@ struct CB_PS_SpotLights {
     SpotLightGPU lights[MAX_SPOT_LIGHTS];
 };
 
+struct CB_PS_Material {
+    DX::XMFLOAT3 emissiveColor {0, 0, 0};
+    float emissiveStrength = 0.0f;
+};
+
 
 #endif //D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H

@@ -22,6 +22,17 @@ Mesh::Mesh(const Mesh &mesh) {
     transformMatrix = mesh.transformMatrix;
 }
 
+void Mesh::SetSingleDiffuseTexture(const Texture &texture) {
+    for (auto it = textures.begin(); it != textures.end();) {
+        if (it->GetType() == aiTextureType_DIFFUSE)
+            it = textures.erase(it);
+        else
+            ++it;
+    }
+    textures.push_back(texture);
+}
+
+
 void Mesh::Draw() {
     UINT offset = 0;
 

@@ -22,6 +22,10 @@ bool GeometrySystem::Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx) {
 
         hr = objectCB.Initialize(device, deviceContext);
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer for object.");
+
+        hr = materialCB.Initialize(device, deviceContext);
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize material CB.");
+
     } catch (COMException &exception) {
         ErrorLogger::Log(exception);
         return false;
@@ -132,6 +136,10 @@ void GeometrySystem::Render(RenderMode mode) {
                 ID3D11ShaderResourceView *nullSRV = nullptr;
                 deviceContext->PSSetShaderResources(0, 1, &nullSRV);
             }
+            materialCB.data.emissiveColor = key.material->emissiveColor;
+            materialCB.data.emissiveStrength = key.material->emissiveStrength;
+            materialCB.ApplyChanges();
+            deviceContext->PSSetConstantBuffers(5, 1, materialCB.GetAddressOf());
             if (mode == RenderMode::Instanced) {
                 const UINT instCount = static_cast<UINT>(bucket.instances.size());
                 if (instCount == 0) continue;

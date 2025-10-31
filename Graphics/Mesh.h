@@ -27,6 +27,8 @@ public:
     UINT GetIndexCount() const { return indexbuffer.IndexCount(); }
     const std::vector<Texture> &GetTextures() const { return textures; }
 
+    void SetSingleDiffuseTexture(const Texture& texture);
+
 private:
     VertexBuffer<Vertex> vertexbuffer;
     IndexBuffer indexbuffer;

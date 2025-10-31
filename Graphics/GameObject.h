@@ -42,6 +42,8 @@ public:
 
     const Model &GetModel() const { return model; }
 
+    Model &GetModelNotConst() { return model; }
+
     void SetScale(float x, float y, float z);
 
     void SetScale(const DirectX::XMFLOAT3 &in_scale);

@@ -20,6 +20,8 @@ struct ProgramHandle {
 
 struct Material {
     std::vector<Texture> textures;
+    DX::XMFLOAT3 emissiveColor = {0, 0, 0};
+    float emissiveStrength = 0.0f;
 };
 
 struct MeshGpu {
@@ -98,6 +100,7 @@ public:
        ProgramHandle *prog);
 
     ConstantBuffer<ObjectCB> objectCB;
+    ConstantBuffer<CB_PS_Material> materialCB;
 
 private:
     MeshGpu* makeMesh() { meshPool.push_back(new MeshGpu()); return meshPool.back(); }
