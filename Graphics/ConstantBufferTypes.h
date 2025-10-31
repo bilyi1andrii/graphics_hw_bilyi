@@ -15,12 +15,20 @@ struct ObjectCB {
     DX::XMFLOAT4X4 world;
 };
 
+struct CB_PS_CameraPosition {
+    DX::XMFLOAT3 position;
+    float pad0;
+};
+
 struct CB_PS_lighting {
     DX::XMFLOAT3 ambientColor;
     float ambientStrength;
     UINT pointLightCount;
     UINT spotLightCount;
-    DX::XMFLOAT2 pad0;
+    float shininess;
+    float pad0;
+    DX::XMFLOAT3 specularColor;
+    float pad1;
 };
 
 

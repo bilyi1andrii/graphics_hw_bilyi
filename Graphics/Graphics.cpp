@@ -20,6 +20,11 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
 
 void Graphics::RenderFrame(RenderMode mode) {
 
+    cameraPositionBuffer.data.position = camera.GetPositionFloat3();
+    cameraPositionBuffer.ApplyChanges();
+
+    deviceContext->PSSetConstantBuffers(4, 1, cameraPositionBuffer.GetAddressOf());
+
     lights.uploadAndBind(deviceContext.Get());
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -260,6 +265,9 @@ bool Graphics::InitializeScene() {
         HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
 
+        hr = cameraPositionBuffer.Initialize(device.Get(), deviceContext.Get());
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize camera position buffer.");
+
         geometry.Initialize(device.Get(), deviceContext.Get());
 
         hr = lights.InitializeBuffers(device.Get(), deviceContext.Get());
@@ -267,6 +275,8 @@ bool Graphics::InitializeScene() {
 
         lights.ambientColor = {1.0f, 1.0f, 1.0f};
         lights.ambientStrength = 0.06f;
+        lights.shininess = 128;
+        lights.specularColor = {1.0f, 1.0f, 1.0f};
 
         DirectionalLight d{};
 
@@ -280,7 +290,7 @@ bool Graphics::InitializeScene() {
         PointLight p{};
 
         p.enabled = true;
-        p.color = {1.0f, 0.95f, 0.8f};
+        p.color = {0.0f, 0.0f, 1.0f};
         p.strength = 2.0f;
         p.atten = {1.0f, 0.045f, 0.0075f};
 
@@ -299,6 +309,7 @@ bool Graphics::InitializeScene() {
 
         p.SetPosition(10.0f, 2.0f, 10.0f);
         p.SetScale(1.5f, 1.5f, 1.5f);
+        p.color = {1.0f, 0.0f, 0.0f};
 
         pointLight1 = lights.points.size();
         lights.points.emplace_back(p);
@@ -306,7 +317,7 @@ bool Graphics::InitializeScene() {
         SpotLight s{};
         s.enabled = true;
         s.color = {1.0f, 0.95f, 0.8f};
-        s.strength = 3.0f;
+        s.strength = 0.9f;
         s.atten = {1.0f, 0.045f, 0.0075f};
         s.SetPosition(5.0f, 3.0f, 12.0f);
         s.direction = {-0.3f, -1.0f, -0.2f};

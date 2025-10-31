@@ -38,7 +38,10 @@ cbuffer CB_Frame : register(b0)
     float ambientStrength;
     uint pointLightCount;
     uint spotLightCount;
-    float2 cbframe_pad;
+    float shininess;
+    float pad_frame0;
+    float3 specularColor;
+    float pad_frame1;
 }
 
 cbuffer CB_DirectionalLight : register(b1)
@@ -59,35 +62,54 @@ cbuffer CB_SpotLights : register(b3)
     SpotLight spotLights[MAX_SPOT_LIGHTS];
 }
 
+cbuffer CB_CameraPosition : register(b4)
+{
+    float3 cameraPos;
+    float camera_pad;
+}
+
 
 Texture2D objTexture : register(t0);
 SamplerState objSamplerState : register(s0);
 
 
-float3 CalcDirectional(float3 N)
+float3 CalcDirectional(float3 N, float3 VD)
 {
     float3 l = normalize(dirDirection);
     float ndotl = max(dot(N, -l), 0.0);
-    return ndotl * dirColor * dirStrength;
+
+    // float3 H = normalize(-l + VD);
+
+    // float specular = pow(max(dot(N, H), 0.0), shininess);
+    // return dirColor * dirStrength * (specular * specularColor + ndotl);
+	return dirColor * dirStrength * ndotl;
 }
 
-float3 CalcPoint(PointLight L, float3 N, float3 P)
+float3 CalcPoint(PointLight L, float3 N, float3 WP, float3 VD)
 {
-    float3 vtol = normalize(L.position - P);
+    float3 vtol = normalize(L.position - WP);
     float ndotl = max(dot(N, vtol), 0.0);
-    float dist = distance(L.position, P);
+    float dist = distance(L.position, WP);
+
+    float3 H = normalize(vtol + VD);
+    float specular = pow(max(dot(N, H), 0.0), shininess);
+
 
     float att = 1.0 / (L.atten.x + L.atten.y * dist + L.atten.z * dist * dist);
 
-    return ndotl * L.color * (L.strength * att);
+    return att * (ndotl * L.color * L.strength + specular * specularColor * L.color * L.strength);
 }
 
-float3 CalcSpot(SpotLight L, float3 N, float3 P)
+float3 CalcSpot(SpotLight L, float3 N, float3 WP, float3 VD)
 {
-    float3 vtol = normalize(L.position - P);
-    float dist = distance(L.position, P);
+    float3 vtol = normalize(L.position - WP);
+    float dist = distance(L.position, WP);
 
     float ndotl = max(dot(N, vtol), 0.0);
+
+    float3 H = normalize(vtol + VD);
+    float specular = pow(max(dot(N, H), 0.0), shininess);
+
 
     float att = 1.0 / (L.atten.x + L.atten.y * dist + L.atten.z * dist * dist);
 
@@ -96,7 +118,7 @@ float3 CalcSpot(SpotLight L, float3 N, float3 P)
     float denom = L.innerCos - L.outerCos;
     float t = max((theta - L.outerCos) / denom, 0);
 
-    return ndotl * att * t * L.color * L.strength;
+    return att * t * (ndotl * L.color * L.strength + specular * specularColor * L.color * L.strength);
 }
 
 
@@ -106,16 +128,18 @@ float4 main(PS_IN input) : SV_TARGET
     float3 sampleColor = objTexture.Sample(objSamplerState, input.uv);
     float3 lighting = ambientColor * ambientStrength;
 
-    lighting += CalcDirectional(input.inNormal);
+    float3 viewDir = normalize(cameraPos - input.inWorldPos);
+
+    lighting += CalcDirectional(input.inNormal, viewDir);
 
     for (uint j = 0; j < pointLightCount && j < MAX_POINT_LIGHTS; j++)
     {
-        lighting += CalcPoint(pointLights[j], input.inNormal, input.inWorldPos);
+        lighting += CalcPoint(pointLights[j], input.inNormal, input.inWorldPos, viewDir);
     }
 
     for (uint k = 0; k < spotLightCount && k < MAX_SPOT_LIGHTS; k++)
     {
-        lighting += CalcSpot(spotLights[k], input.inNormal, input.inWorldPos);
+        lighting += CalcSpot(spotLights[k], input.inNormal, input.inWorldPos, viewDir);
     }
 
 

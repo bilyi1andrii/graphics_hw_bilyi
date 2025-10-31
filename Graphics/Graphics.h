@@ -50,6 +50,7 @@ private:
     ProgramHandle program_not_inst;
 
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
+    ConstantBuffer<CB_PS_CameraPosition> cameraPositionBuffer;
 
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depthStencilView;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthStencilBuffer;

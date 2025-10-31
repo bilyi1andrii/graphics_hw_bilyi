@@ -10,6 +10,8 @@ class LightManager {
 public:
     DX::XMFLOAT3 ambientColor;
     float ambientStrength = 0.05f;
+    DX::XMFLOAT3 specularColor;
+    float shininess;
 
     DirectionalLight directional;
     std::vector<PointLight> points;

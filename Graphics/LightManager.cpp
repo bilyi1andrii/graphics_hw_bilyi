@@ -47,6 +47,8 @@ void LightManager::uploadAndBind(ID3D11DeviceContext *ctx) {
 
     lightBuffer.data.ambientColor = ambientColor;
     lightBuffer.data.ambientStrength = ambientStrength;
+    lightBuffer.data.shininess = shininess;
+    lightBuffer.data.specularColor = specularColor;
     lightBuffer.data.pointLightCount = pointCount;
     lightBuffer.data.spotLightCount = spotCount;
 
@@ -55,9 +57,8 @@ void LightManager::uploadAndBind(ID3D11DeviceContext *ctx) {
     pointLightBuffer.ApplyChanges();
     spotLightBuffer.ApplyChanges();
 
-    ID3D11Buffer *b0 = lightBuffer.Get(), *b1 = directionalLightBuffer.Get(), *b2 = pointLightBuffer.Get(), *b3 = spotLightBuffer.Get();
-    ctx->PSSetConstantBuffers(0, 1, &b0);
-    ctx->PSSetConstantBuffers(1, 1, &b1);
-    ctx->PSSetConstantBuffers(2, 1, &b2);
-    ctx->PSSetConstantBuffers(3, 1, &b3);
+    ctx->PSSetConstantBuffers(0, 1, lightBuffer.GetAddressOf());
+    ctx->PSSetConstantBuffers(1, 1, directionalLightBuffer.GetAddressOf());
+    ctx->PSSetConstantBuffers(2, 1, pointLightBuffer.GetAddressOf());
+    ctx->PSSetConstantBuffers(3, 1, spotLightBuffer.GetAddressOf());
 }
