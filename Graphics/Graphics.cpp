@@ -5,6 +5,7 @@
 bool Graphics::Initialize(HWND hwnd, int width, int height) {
     windowWidth = width;
     windowHeight = height;
+    fpsTimer.Start();
 
     if (!InitializeDirectX(hwnd))
         return false;
@@ -14,6 +15,14 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
 
     if (!InitializeScene())
         return false;
+
+    // Setup ImGui
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    ImGui_ImplWin32_Init(hwnd);
+    ImGui_ImplDX11_Init(device.Get(), deviceContext.Get());
+    ImGui::StyleColorsDark();
 
     return true;
 }
@@ -44,6 +53,60 @@ void Graphics::RenderFrame(RenderMode mode) {
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
 
     geometry.RenderAll();
+
+    static float translationOffset[3] = { girlie.GetPositionFloat3().x, girlie.GetPositionFloat3().y, girlie.GetPositionFloat3().z };
+    girlie.SetPosition(translationOffset[0], translationOffset[1], translationOffset[2]);
+
+
+    static float lightStrengthOffset = lights.spots[spotLight].strength;
+
+    lights.spots[spotLight].strength = lightStrengthOffset;
+
+
+    static int fpsCounter = 0;
+    static std::string fpsString = "FPS: 0";
+    fpsCounter++;
+    if (fpsTimer.GetMilisecondsElapsed() > 1000.0) {
+        fpsString = "FPS: " + std::to_string(fpsCounter);
+        fpsCounter = 0;
+        fpsTimer.Restart();
+    }
+    spriteBatch->Begin();
+    spriteFont->DrawString(spriteBatch.get(), StringConverter::StringToWide(fpsString).c_str(), DX::XMFLOAT2(0.0f, 0.0f), DX::Colors::White, 0.0f,
+                           DX::XMFLOAT2(0.0f, 0.0f), DX::XMFLOAT2(1.0f, 1.0f));
+    spriteBatch->End();
+
+
+
+    static int counter = 0;
+
+    // Start the Imgui frame
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+
+    // Create Window
+    ImGui::Begin("Test");
+
+    ImGui::Text("This is an example text.");
+    if (ImGui::Button("CLICK ME!"))
+        counter++;
+    ImGui::SameLine();
+    std::string clickCount = "Click count: " + std::to_string(counter);
+    ImGui::Text(clickCount.c_str());
+
+    ImGui::DragFloat3("Translation X/Y/Z", translationOffset, 0.1f, -50.0f, 50.0f);
+
+    ImGui::DragFloat("Strength Intensity of Spotlight", &lightStrengthOffset, 0.1f, 0.0f, 3.0f);
+
+    ImGui::End();
+
+    // Assemble together the draw data
+    ImGui::Render();
+
+    // Render Draw Data
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+
     swapchain->Present(0, NULL);
 }
 
@@ -169,6 +232,11 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
         hr = device->CreateSamplerState(&sampDesc, samplerState.GetAddressOf()); //Create sampler state
         COM_ERROR_IF_FAILED(hr, "Failed to create sampler state.");
+
+
+        spriteBatch = std::make_unique<DX::SpriteBatch>(deviceContext.Get());
+        spriteFont = std::make_unique<DX::SpriteFont>(device.Get(), L"../Data/Fonts/comic_sans_ms_16.spritefont");
+
 
         return true;
     } catch (COMException &exception) {
@@ -447,8 +515,8 @@ bool Graphics::InitializeScene() {
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
                                    1000.0f);
 
-        geometry.submitGridStatic(RenderMode::Instanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
-        geometry.submitGridStatic(RenderMode::Instanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
+        // geometry.submitGridStatic(RenderMode::Instanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
+        // geometry.submitGridStatic(RenderMode::Instanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
 
         geometry.submitGridStatic(RenderMode::NonInstanced, lights.points[pointLightBlue], sphereKeysBlue, 1, 1, 0.0f,
                                   0.0f);

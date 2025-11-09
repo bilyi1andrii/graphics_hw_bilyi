@@ -2,13 +2,19 @@
 #define D3D11_TUTORIAL_GRAPHICS_H
 
 #include <d3d11.h>
+#include <WICTextureLoader.h>
+#include <SpriteBatch.h>
+#include <SpriteFont.h>
 
 #include "AdapterReader.h"
 #include "Shaders.h"
-#include <WICTextureLoader.h>
 #include "Camera.h"
 #include "GeometrySystem.h"
 #include "LightManager.h"
+#include "Timer.h"
+#include "ImGui/imgui.h"
+#include "ImGui/imgui_impl_win32.h"
+#include "ImGui/imgui_impl_dx11.h"
 
 class Graphics {
 public:
@@ -76,6 +82,13 @@ private:
 
     BatchKey groundKey{};
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
+
+
+    // Text
+    std::unique_ptr<DX::SpriteBatch> spriteBatch;
+    std::unique_ptr<DX::SpriteFont> spriteFont;
+
+    Timer fpsTimer;
 
 
 };

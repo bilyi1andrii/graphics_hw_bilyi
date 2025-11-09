@@ -15,6 +15,19 @@ class DirectionalLight : public Light {
 public:
     DX::XMFLOAT3 direction = {0, -1, 1};
     float lightStrength = 0.5f;
+
+    const DX::XMMATRIX &GetViewMatrix() const;
+    const DX::XMMATRIX &GetProjectionMatrix() const;
+    DX::XMMATRIX GetViewProjectionMatrix() const;
+
+    void FitToCameraFrustrum(const DX::XMMATRIX& camView, const DX::XMMATRIX& camProjection);
+
+
+
+private:
+    DX::XMMATRIX viewMatrix;
+    DX::XMMATRIX projectionMatrix;
+
 };
 
 class PointLight: public Light {
