@@ -39,6 +39,8 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/ImGui/imgui_impl_win32.cpp
         Graphics/ImGui/imgui_tables.cpp
         Graphics/ImGui/imgui_widgets.cpp
+        Graphics/ShadowMap.h
+        Graphics/ShadowMap.cpp
 
 )
 

@@ -48,14 +48,14 @@ void DirectionalLight::FitToCameraFrustrum(const DX::XMMATRIX &camView, const DX
     XMVECTOR cornersWS[8];
     XMVECTOR center = XMVectorZero();
 
-    for (int i = 0; i < 8; i++) {
-        XMVECTOR p = XMVector4Transform(cornersNDC[i], invCamVP);
-        p = XMVectorScale(p, 1.0f / XMVectorGetW(p));
-        cornersWS[i] = p;
-        center = XMVectorAdd(center, p);
-    }
-
-    center = XMVectorScale(center, 1.0f / 8.0f);
+    // for (int i = 0; i < 8; i++) {
+    //     XMVECTOR p = XMVector4Transform(cornersNDC[i], invCamVP);
+    //     p = XMVectorScale(p, 1.0f / XMVectorGetW(p));
+    //     cornersWS[i] = p;
+    //     center = XMVectorAdd(center, p);
+    // }
+    //
+    // center = XMVectorScale(center, 1.0f / 8.0f);
 
 
     XMVECTOR L = XMVector3Normalize(XMLoadFloat3(&direction));
@@ -64,7 +64,7 @@ void DirectionalLight::FitToCameraFrustrum(const DX::XMMATRIX &camView, const DX
         worldUp = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
     }
 
-    float fallBackDist = 50.0f;
+    float fallBackDist = 10.0f;
     XMVECTOR lightPos = XMVectorSubtract(center, XMVectorScale(L, fallBackDist));
     XMMATRIX lightView = XMMatrixLookAtLH(lightPos, center, worldUp);
 
@@ -83,6 +83,6 @@ void DirectionalLight::FitToCameraFrustrum(const DX::XMMATRIX &camView, const DX
     float nearZ = XMVectorGetZ(minLS);
     float farZ = XMVectorGetZ(maxLS);
 
-    projectionMatrix = XMMatrixOrthographicOffCenterLH(left, right, bottom, top, nearZ, farZ);
+    projectionMatrix = XMMatrixOrthographicOffCenterLH(-100, +100, -100, +100, 0.1f, 500.0f);
     viewMatrix = lightView;
 }

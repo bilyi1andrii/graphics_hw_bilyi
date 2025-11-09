@@ -43,7 +43,7 @@ static ID3D11ShaderResourceView *FindDiffuseSRV(Material &mat) {
     return nullptr;
 }
 
-std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model, ProgramHandle *prog) {
+std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model) {
     std::vector<BatchKey> out;
     const auto &ms = model.Meshes();
     out.reserve(ms.size());
@@ -58,15 +58,14 @@ std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model, ProgramH
         auto mat = makeMat();
         mat->textures = m.GetTextures();
 
-        out.push_back(BatchKey{*prog, mesh, mat});
+        out.push_back(BatchKey{mesh, mat});
     }
     return out;
 }
 
 BatchKey GeometrySystem::RegisterCPU(ID3D11Device *in_device,
                                      const MeshCPU &meshCPU,
-                                     ID3D11ShaderResourceView *albedoSRV,
-                                     ProgramHandle *prog) {
+                                     ID3D11ShaderResourceView *albedoSRV) {
     VertexBuffer<Vertex> tmpVB;
     tmpVB.Initialize(in_device, meshCPU.vertices.data(), (UINT) meshCPU.vertices.size());
     IndexBuffer tmpIB;
@@ -83,7 +82,7 @@ BatchKey GeometrySystem::RegisterCPU(ID3D11Device *in_device,
     t.SetFromSRV(albedoSRV);
     mat->textures.push_back(t);
 
-    return BatchKey{*prog, mesh, mat};
+    return BatchKey{mesh, mat};
 }
 
 BatchBucket &GeometrySystem::getOrCreate(std::vector<BatchBucket> &list, const BatchKey &key) {
@@ -110,17 +109,17 @@ void GeometrySystem::AddStatic(RenderMode p, const BatchKey &k, const DX::XMFLOA
 }
 
 
-void GeometrySystem::Render(RenderMode mode) {
+void GeometrySystem::Render(RenderMode mode, Program &program, MaterialPred pred) {
     auto &statics = bucketsFor(mode, ObjectType::Static);
     auto &dynamics = bucketsFor(mode, ObjectType::Dynamic);
+
+    program.Bind(deviceContext);
 
     auto renderList = [&](std::vector<BatchBucket> &list) {
         for (auto &bucket: list) {
             auto &key = bucket.key;
 
-            deviceContext->IASetInputLayout(key.program.il);
-            deviceContext->VSSetShader(key.program.vs, nullptr, 0);
-            deviceContext->PSSetShader(key.program.ps, nullptr, 0);
+            if (pred && !pred(*key.material)) continue;
 
             const UINT stride = sizeof(Vertex);
             const UINT offset = 0;

@@ -11,10 +11,16 @@
 #include "Camera.h"
 #include "GeometrySystem.h"
 #include "LightManager.h"
+#include "ShadowMap.h"
 #include "Timer.h"
 #include "ImGui/imgui.h"
 #include "ImGui/imgui_impl_win32.h"
 #include "ImGui/imgui_impl_dx11.h"
+
+struct UiState {
+    float lightStrength = 1.0f;
+    float translationOffset[3] = {0.0f, 5.0f, 50.0f};
+};
 
 class Graphics {
 public:
@@ -37,10 +43,13 @@ public:
 
 private:
     bool InitializeDirectX(HWND hwnd);
-
     bool InitializeShaders();
-
     bool InitializeScene();
+
+    void RenderFPS();
+    void RenderMain(RenderMode mode);
+    void RenderShadow();
+
 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> deviceContext;
@@ -49,14 +58,16 @@ private:
 
     VertexShader vertexshader_inst;
     VertexShader vertexshader_not_inst;
+    VertexShader vs_shadow_not_inst;
 
     PixelShader pixelshader_light;
     PixelShader pixelshader_nolight;
     PixelShader pixelshader_emissive;
 
-    ProgramHandle program_inst;
-    ProgramHandle program_not_inst;
-    ProgramHandle program_emissive;
+    Program program_inst;
+    Program program_not_inst;
+    Program program_emissive;
+    Program program_shadow;
 
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
     ConstantBuffer<CB_PS_CameraPosition> cameraPositionBuffer;
@@ -89,7 +100,10 @@ private:
     std::unique_ptr<DX::SpriteFont> spriteFont;
 
     Timer fpsTimer;
+    UiState ui;
 
+    ShadowMap shadowMap;
+    D3D11_VIEWPORT mainViewPort{};
 
 };
 

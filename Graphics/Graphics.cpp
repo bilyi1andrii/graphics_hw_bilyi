@@ -19,7 +19,7 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
     // Setup ImGui
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO();
+    ImGuiIO &io = ImGui::GetIO();
     ImGui_ImplWin32_Init(hwnd);
     ImGui_ImplDX11_Init(device.Get(), deviceContext.Get());
     ImGui::StyleColorsDark();
@@ -27,11 +27,31 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
     return true;
 }
 
-void Graphics::RenderFrame(RenderMode mode) {
+void Graphics::RenderFPS() {
+    static int fpsCounter = 0;
+    static std::string fpsString = "FPS: 0";
+    fpsCounter++;
+    if (fpsTimer.GetMilisecondsElapsed() > 1000.0) {
+        fpsString = "FPS: " + std::to_string(fpsCounter);
+        fpsCounter = 0;
+        fpsTimer.Restart();
+    }
+    spriteBatch->Begin();
+    spriteFont->DrawString(spriteBatch.get(), StringConverter::StringToWide(fpsString).c_str(),
+                           DX::XMFLOAT2(0.0f, 0.0f), DX::Colors::White, 0.0f,
+                           DX::XMFLOAT2(0.0f, 0.0f), DX::XMFLOAT2(1.0f, 1.0f));
+    spriteBatch->End();
+}
+
+
+void Graphics::RenderMain(RenderMode mode) {
     cameraPositionBuffer.data.position = camera.GetPositionFloat3();
     cameraPositionBuffer.ApplyChanges();
 
     deviceContext->PSSetConstantBuffers(4, 1, cameraPositionBuffer.GetAddressOf());
+
+    auto& lightCB = shadowMap.LightVPCB();
+    deviceContext->PSSetConstantBuffers(6, 1, lightCB.GetAddressOf());
 
     lights.uploadAndBind(deviceContext.Get());
 
@@ -41,7 +61,12 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     deviceContext->RSSetState(rasterizerState.Get());
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
-    deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+
+    ID3D11ShaderResourceView * srv = shadowMap.GetSRV();
+    deviceContext->PSSetShaderResources(1, 1, &srv);
+
+    ID3D11SamplerState *samplers[2] = {samplerState.Get(), shadowMap.GetShadowSampler()};
+    deviceContext->PSSetSamplers(0, 2, samplers);
 
     const auto VP = camera.GetViewMatrix() * camera.GetProjectionMatrix();
 
@@ -52,60 +77,52 @@ void Graphics::RenderFrame(RenderMode mode) {
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
 
-    geometry.RenderAll();
 
-    static float translationOffset[3] = { girlie.GetPositionFloat3().x, girlie.GetPositionFloat3().y, girlie.GetPositionFloat3().z };
-    girlie.SetPosition(translationOffset[0], translationOffset[1], translationOffset[2]);
-
-
-    static float lightStrengthOffset = lights.spots[spotLight].strength;
-
-    lights.spots[spotLight].strength = lightStrengthOffset;
+    geometry.Render(RenderMode::NonInstanced, program_not_inst);
+    geometry.Render(RenderMode::NonInstanced, program_emissive, [](const Material& m) { return m.hasEmissive(); });
+}
 
 
-    static int fpsCounter = 0;
-    static std::string fpsString = "FPS: 0";
-    fpsCounter++;
-    if (fpsTimer.GetMilisecondsElapsed() > 1000.0) {
-        fpsString = "FPS: " + std::to_string(fpsCounter);
-        fpsCounter = 0;
-        fpsTimer.Restart();
-    }
-    spriteBatch->Begin();
-    spriteFont->DrawString(spriteBatch.get(), StringConverter::StringToWide(fpsString).c_str(), DX::XMFLOAT2(0.0f, 0.0f), DX::Colors::White, 0.0f,
-                           DX::XMFLOAT2(0.0f, 0.0f), DX::XMFLOAT2(1.0f, 1.0f));
-    spriteBatch->End();
+void Graphics::RenderShadow() {
+    DirectionalLight &dirLight = lights.directional;
+    dirLight.FitToCameraFrustrum(camera.GetViewMatrix(), camera.GetProjectionMatrix());
+
+    const auto LightVP = dirLight.GetViewProjectionMatrix();
+
+    shadowMap.SetLightVP(LightVP);
+    shadowMap.Begin();
+
+    geometry.Render(RenderMode::NonInstanced, program_shadow);
+
+    shadowMap.End(renderTargetView.Get(), depthStencilView.Get(), mainViewPort);
+}
 
 
-
-    static int counter = 0;
-
-    // Start the Imgui frame
+void Graphics::RenderFrame(RenderMode mode) {
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
 
-    // Create Window
     ImGui::Begin("Test");
+    ImGui::Text("Simple Configurations.");
 
-    ImGui::Text("This is an example text.");
-    if (ImGui::Button("CLICK ME!"))
-        counter++;
-    ImGui::SameLine();
-    std::string clickCount = "Click count: " + std::to_string(counter);
-    ImGui::Text(clickCount.c_str());
-
-    ImGui::DragFloat3("Translation X/Y/Z", translationOffset, 0.1f, -50.0f, 50.0f);
-
-    ImGui::DragFloat("Strength Intensity of Spotlight", &lightStrengthOffset, 0.1f, 0.0f, 3.0f);
-
+    ImGui::DragFloat3("Translation X/Y/Z", ui.translationOffset, 0.1f, -50.f, 50.f);
+    ImGui::DragFloat("Spotlight Strength", &ui.lightStrength, 0.1f, 0.f, 3.f);
     ImGui::End();
 
-    // Assemble together the draw data
-    ImGui::Render();
+    girlie.SetPosition(ui.translationOffset[0], ui.translationOffset[1], ui.translationOffset[2]);
+    lights.spots[spotLight].strength = ui.lightStrength;
 
-    // Render Draw Data
+    geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
+
+    RenderShadow();
+    RenderMain(mode);
+
+    ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+
+    RenderFPS();
 
     swapchain->Present(0, NULL);
 }
@@ -238,6 +255,20 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         spriteFont = std::make_unique<DX::SpriteFont>(device.Get(), L"../Data/Fonts/comic_sans_ms_16.spritefont");
 
 
+        // Shadow Initialization
+        {
+            D3D11_VIEWPORT vp{};
+            UINT n = 1;
+            deviceContext->RSGetViewports(&n, &vp);
+            mainViewPort = vp;
+        }
+
+        if (!shadowMap.Initialize(device.Get(), deviceContext.Get(), 2048)) {
+            ErrorLogger::Log("Failed to initialize shadow map.");
+            return false;
+        }
+
+
         return true;
     } catch (COMException &exception) {
         ErrorLogger::Log(exception);
@@ -296,6 +327,7 @@ bool Graphics::InitializeShaders() {
         return false;
 
 
+
     program_inst.vs = vertexshader_inst.GetShader();
     program_inst.ps = pixelshader_light.GetShader();
     program_inst.il = vertexshader_inst.GetInputLayout();
@@ -327,9 +359,41 @@ bool Graphics::InitializeShaders() {
     program_not_inst.ps = pixelshader_light.GetShader();
     program_not_inst.il = vertexshader_not_inst.GetInputLayout();
 
+    // D3D11_BLEND_DESC bd = {};
+    // bd.RenderTarget[0].BlendEnable = TRUE;
+    // bd.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
+    // bd.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
+    // bd.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+    // bd.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+    // bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
+    // bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    // bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    //
+    // // Depth: test but don’t write
+    // D3D11_DEPTH_STENCIL_DESC dd = {};
+    // dd.DepthEnable = TRUE;
+    // dd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+    // dd.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+
     program_emissive.vs = vertexshader_not_inst.GetShader();
     program_emissive.ps = pixelshader_emissive.GetShader();
     program_emissive.il = vertexshader_not_inst.GetInputLayout();
+
+    D3D11_INPUT_ELEMENT_DESC layoutShadowNotInst[] = {
+        {
+            "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        }
+    };
+
+    numElements = ARRAYSIZE(layoutShadowNotInst);
+
+    if (!vs_shadow_not_inst.Initialize(device, L"../shaders_bin/vs_shadow_not_inst.cso", layoutShadowNotInst, numElements))
+        return false;
+
+    program_shadow.il = vs_shadow_not_inst.GetInputLayout();
+    program_shadow.vs = vs_shadow_not_inst.GetShader();
+
 
     return true;
 }
@@ -377,7 +441,7 @@ bool Graphics::InitializeScene() {
         p.SetPosition(-4.0f, 25.0f, 47.0f);
         p.SetScale(0.01f, 0.01f, 0.01f);
 
-        sphereKeysBlue = geometry.RegisterModel(p.GetModel(), &program_emissive);
+        sphereKeysBlue = geometry.RegisterModel(p.GetModel());
         for (auto &k: sphereKeysBlue) {
             k.material->emissiveColor = {0.0f, 0.0f, 1.0f};
             k.material->emissiveStrength = 1.2f;
@@ -400,7 +464,7 @@ bool Graphics::InitializeScene() {
         p1.SetPosition(4.0f, 25.0f, 47.0f);
         p1.SetScale(0.01f, 0.01f, 0.01f);
 
-        sphereKeysRed = geometry.RegisterModel(p1.GetModel(), &program_emissive);
+        sphereKeysRed = geometry.RegisterModel(p1.GetModel());
 
         for (auto &k: sphereKeysRed) {
             k.material->emissiveColor = {1.0f, 0.0f, 0.0f};
@@ -433,7 +497,7 @@ bool Graphics::InitializeScene() {
         s.SetRotation(DX::XM_PIDIV2, 0.0f, 0.0f);
         s.SetPosition(5.0f, 3.0f, 12.0f);
 
-        spotLightKeys = geometry.RegisterModel(s.GetModel(), &program_not_inst);
+        spotLightKeys = geometry.RegisterModel(s.GetModel());
 
         spotLight = lights.spots.size();
         lights.spots.emplace_back(std::move(s));
@@ -449,7 +513,7 @@ bool Graphics::InitializeScene() {
         s1.SetPosition(-5.0f, 3.0f, 12.0f);
         s1.color = {0.0f, 1.0f, 0.0f};
 
-        sphereKeysGreen = geometry.RegisterModel(s1.GetModel(), &program_emissive);
+        sphereKeysGreen = geometry.RegisterModel(s1.GetModel());
         spotLightGreen = lights.spots.size();
         lights.spots.emplace_back(std::move(s1));
 
@@ -471,7 +535,7 @@ bool Graphics::InitializeScene() {
         cube.SetScale(0.5f, 0.5f, 0.5f);
 
 
-        cubeKeys = geometry.RegisterModel(cube.GetModel(), &program_inst);
+        cubeKeys = geometry.RegisterModel(cube.GetModel());
 
         filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
 
@@ -480,7 +544,7 @@ bool Graphics::InitializeScene() {
             return false;
         }
 
-        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program_inst);
+        amogusKeys = geometry.RegisterModel(amogus.GetModel());
 
         amogus.SetPosition(0.0f, 0.0f, 40.0f);
 
@@ -493,7 +557,7 @@ bool Graphics::InitializeScene() {
         }
 
 
-        girlieKeys = geometry.RegisterModel(girlie.GetModel(), &program_not_inst);
+        girlieKeys = geometry.RegisterModel(girlie.GetModel());
 
         girlie.SetPosition(0.0f, 5.0f, 50.0f);
         girlie.SetScale(0.2f, 0.2f, 0.2f);
@@ -509,14 +573,14 @@ bool Graphics::InitializeScene() {
         MeshCPU planeMesh = ProceduralMesh::Plane(400.0f, 400.0f,
                                                   40.0f, 40.0f);
 
-        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get(), &program_not_inst);
+        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get());
 
         camera.SetPosition(0.0f, 5.0f, -5.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
                                    1000.0f);
 
-        // geometry.submitGridStatic(RenderMode::Instanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
-        // geometry.submitGridStatic(RenderMode::Instanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
+        geometry.submitGridStatic(RenderMode::NonInstanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
+        geometry.submitGridStatic(RenderMode::NonInstanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
 
         geometry.submitGridStatic(RenderMode::NonInstanced, lights.points[pointLightBlue], sphereKeysBlue, 1, 1, 0.0f,
                                   0.0f);
@@ -528,7 +592,7 @@ bool Graphics::InitializeScene() {
 
         DirectX::XMFLOAT4X4 WT{};
         DirectX::XMStoreFloat4x4(&WT,
-                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -0.001f, 0.0f)));
+                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -10.0f, 0.0f)));
         geometry.AddStatic(RenderMode::NonInstanced, groundKey, WT);
 
         return true;
