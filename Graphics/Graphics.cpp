@@ -54,7 +54,7 @@ void Graphics::RenderMain(RenderMode mode) {
     deviceContext->PSSetConstantBuffers(6, 1, lightCB.GetAddressOf());
 
     shadowSettingsBuffer.data.ShadowMode = 0;
-    shadowSettingsBuffer.data.DepthBias = 0.0003f;
+    // shadowSettingsBuffer.data.DepthBias = 0.0003f;
     shadowSettingsBuffer.data.SlopeBiasFactor = 0.001f;
 
     shadowSettingsBuffer.ApplyChanges();
@@ -115,11 +115,15 @@ void Graphics::RenderFrame(RenderMode mode) {
     ImGui::Text("Simple Configurations.");
 
     ImGui::DragFloat3("Translation X/Y/Z", ui.translationOffset, 0.1f, -50.f, 50.f);
-    ImGui::DragFloat("Spotlight Strength", &ui.lightStrength, 0.1f, 0.f, 3.f);
+    ImGui::DragFloat("Spotlight Strength", &ui.lightStrength, 0.1f, 0.0f, 3.0f);
+
+    ImGui::DragFloat("Shadow Bias", &ui.shadowBias, 0.1f, 0.0001f, 1.0f);
+
     ImGui::End();
 
     girlie.SetPosition(ui.translationOffset[0], ui.translationOffset[1], ui.translationOffset[2]);
     lights.spots[spotLight].strength = ui.lightStrength;
+    shadowSettingsBuffer.data.DepthBias = ui.shadowBias;
 
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);

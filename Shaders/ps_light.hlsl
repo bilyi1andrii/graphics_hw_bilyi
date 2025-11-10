@@ -71,8 +71,8 @@ cbuffer CB_CameraPosition : register(b4)
 cbuffer CB_LightVP : register(b6)
 {
     float4x4 lightViewProj;
-	float2 shadowTexelSize;
-	float2 pad_b5;
+    float2 shadowTexelSize;
+    float2 pad_b5;
 }
 
 cbuffer CB_ShadowSettings : register(b7)
@@ -149,8 +149,9 @@ float3 CalcSpot(SpotLight L, float3 N, float3 WP, float3 VD)
 
 float ShadowBias(float3 N, float3 L)
 {
-    float slope = 1.0f - saturate(dot(N, -L));
-    return DepthBias + slope * SlopeBiasFactor * DepthBias;
+    //float slope = 1.0f - saturate(dot(N, -L));
+    //return DepthBias + slope * SlopeBiasFactor * DepthBias;
+    return DepthBias;
 }
 
 float ShadowDirectional(float3 worldPos, float3 N)
@@ -164,8 +165,15 @@ float ShadowDirectional(float3 worldPos, float3 N)
     {
         return 1.0f;
     }
+    float4x4 biasMatrix = float4x4(
+                 0.5f, 0.0f, 0.0f, 0.0f,
+                 0.0f, -0.5f, 0.0f, 0.0f,
+                 0.0f, 0.0f, 1.0f, 0.0f,
+                 0.5f, 0.5f, 0.0f, 1.0f
+             );
 
-    float2 uv = lightNDC.xy * 0.5f + 0.5f;
+    float2 uv = mul(lightClip, biasMatrix).xy;
+    // float2 uv = lightNDC.xy * 0.5f + 0.5f;
 
     float3 l = normalize(dirDirection);
     float cmpDepth = lightNDC.z - ShadowBias(N, l);

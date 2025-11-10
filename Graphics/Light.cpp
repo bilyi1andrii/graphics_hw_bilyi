@@ -84,5 +84,8 @@ void DirectionalLight::FitToCameraFrustrum(const DX::XMMATRIX &camView, const DX
     float farZ = XMVectorGetZ(maxLS);
 
     projectionMatrix = XMMatrixOrthographicOffCenterLH(-100, +100, -100, +100, 0.1f, 500.0f);
+
+    // projectionMatrix = XMMatrixOrthographicOffCenterLH(left, right, bottom, top, nearZ, farZ);
+
     viewMatrix = lightView;
 }

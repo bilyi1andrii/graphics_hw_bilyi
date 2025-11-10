@@ -20,6 +20,7 @@
 struct UiState {
     float lightStrength = 1.0f;
     float translationOffset[3] = {0.0f, 5.0f, 50.0f};
+    float shadowBias = 0.001f;
 };
 
 class Graphics {
