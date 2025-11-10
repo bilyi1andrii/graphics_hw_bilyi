@@ -134,9 +134,19 @@ void ShadowMap::End(ID3D11RenderTargetView *backbufferRTV,
     // Restore your main render targets & viewport
     context->OMSetRenderTargets(1, &backbufferRTV, defaultDSV);
     context->RSSetViewports(1, &defaultViewport);
+
+    // shadowSampler.Reset();
+    // D3D11_SAMPLER_DESC sdesc{};
+    // sdesc.Filter   = D3D11_FILTER_MIN_MAG_MIP_POINT;
+    // sdesc.AddressU = sdesc.AddressV = sdesc.AddressW = D3D11_TEXTURE_ADDRESS_BORDER; // <-- BORDER
+    // sdesc.BorderColor[0] = sdesc.BorderColor[1] = sdesc.BorderColor[2] = sdesc.BorderColor[3] = 1.0f;
+    // sdesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    // device->CreateSamplerState(&sdesc, shadowSampler.GetAddressOf());
+
 }
 
 void ShadowMap::SetLightVP(const DX::XMMATRIX &lightVP) {
     lightVP_CB.data.mat = XMMatrixTranspose(lightVP);
+    lightVP_CB.data.shadowTexelSize = { 1.0f / shadowSize, 1.0f / shadowSize };
     lightVP_CB.ApplyChanges();
 }

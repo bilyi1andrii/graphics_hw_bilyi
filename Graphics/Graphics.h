@@ -71,6 +71,7 @@ private:
 
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
     ConstantBuffer<CB_PS_CameraPosition> cameraPositionBuffer;
+    ConstantBuffer<CB_PS_ShadowSettings> shadowSettingsBuffer;
 
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depthStencilView;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthStencilBuffer;

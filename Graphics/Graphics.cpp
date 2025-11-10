@@ -53,6 +53,14 @@ void Graphics::RenderMain(RenderMode mode) {
     auto& lightCB = shadowMap.LightVPCB();
     deviceContext->PSSetConstantBuffers(6, 1, lightCB.GetAddressOf());
 
+    shadowSettingsBuffer.data.ShadowMode = 0;
+    shadowSettingsBuffer.data.DepthBias = 0.0003f;
+    shadowSettingsBuffer.data.SlopeBiasFactor = 0.001f;
+
+    shadowSettingsBuffer.ApplyChanges();
+
+    deviceContext->PSSetConstantBuffers(7, 1, shadowSettingsBuffer.GetAddressOf());
+
     lights.uploadAndBind(deviceContext.Get());
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -234,6 +242,7 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
 
         rasterizerDesc.FillMode = D3D11_FILL_SOLID;
         rasterizerDesc.CullMode = D3D11_CULL_BACK; // D3D11_CULL_NONE render back or front of a tri
+        // rasterizerDesc.DepthClipEnable = TRUE;
         // rasterizerDesc.FrontCounterClockwise = TRUE; counter-clockwise triangle drawing
         hr = device->CreateRasterizerState(&rasterizerDesc, rasterizerState.GetAddressOf());
         COM_ERROR_IF_FAILED(hr, "Failed to create rasterizer state.");
@@ -406,6 +415,9 @@ bool Graphics::InitializeScene() {
         hr = cameraPositionBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize camera position buffer.");
 
+        hr = shadowSettingsBuffer.Initialize(device.Get(), deviceContext.Get());
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize shadow settings buffer.");
+
         geometry.Initialize(device.Get(), deviceContext.Get());
 
         hr = lights.InitializeBuffers(device.Get(), deviceContext.Get());
@@ -421,7 +433,7 @@ bool Graphics::InitializeScene() {
         d.enabled = true;
         d.color = {1.0f, 0.97f, 0.90f};
         d.strength = 0.3f;
-        d.direction = {0.0f, -1.0f, 1.0f};
+        d.direction = {0.5f, -1.0f, 1.0f};
 
         lights.directional = d;
 
@@ -592,7 +604,7 @@ bool Graphics::InitializeScene() {
 
         DirectX::XMFLOAT4X4 WT{};
         DirectX::XMStoreFloat4x4(&WT,
-                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -10.0f, 0.0f)));
+                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -5.1f, 0.0f)));
         geometry.AddStatic(RenderMode::NonInstanced, groundKey, WT);
 
         return true;

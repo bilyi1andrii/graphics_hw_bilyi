@@ -64,7 +64,7 @@ void DirectionalLight::FitToCameraFrustrum(const DX::XMMATRIX &camView, const DX
         worldUp = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
     }
 
-    float fallBackDist = 10.0f;
+    float fallBackDist = 50.0f;
     XMVECTOR lightPos = XMVectorSubtract(center, XMVectorScale(L, fallBackDist));
     XMMATRIX lightView = XMMatrixLookAtLH(lightPos, center, worldUp);
 

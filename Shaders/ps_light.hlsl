@@ -68,9 +68,28 @@ cbuffer CB_CameraPosition : register(b4)
     float camera_pad;
 }
 
+cbuffer CB_LightVP : register(b6)
+{
+    float4x4 lightViewProj;
+	float2 shadowTexelSize;
+	float2 pad_b5;
+}
+
+cbuffer CB_ShadowSettings : register(b7)
+{
+    uint ShadowMode;
+    float DepthBias;
+    float SlopeBiasFactor;
+    float pad7;
+}
 
 Texture2D objTexture : register(t0);
 SamplerState objSamplerState : register(s0);
+
+Texture2D ShadowMap : register(t1);
+SamplerState ShadowPointSmp : register(s1);
+
+SamplerComparisonState ShadowCmpSmp : register(s2);
 
 
 float3 CalcDirectional(float3 N, float3 VD)
@@ -128,24 +147,74 @@ float3 CalcSpot(SpotLight L, float3 N, float3 WP, float3 VD)
 }
 
 
+float ShadowBias(float3 N, float3 L)
+{
+    float slope = 1.0f - saturate(dot(N, -L));
+    return DepthBias + slope * SlopeBiasFactor * DepthBias;
+}
+
+float ShadowDirectional(float3 worldPos, float3 N)
+{
+    float4 lightClip = mul(float4(worldPos, 1.0f), lightViewProj);
+    float3 lightNDC = lightClip.xyz / lightClip.w;
+
+    if (lightNDC.x < -1.0f || lightNDC.x > 1.0f ||
+        lightNDC.y < -1.0f || lightNDC.y > 1.0f ||
+        lightNDC.z < 0.0f || lightNDC.z > 1.0f)
+    {
+        return 1.0f;
+    }
+
+    float2 uv = lightNDC.xy * 0.5f + 0.5f;
+
+    float3 l = normalize(dirDirection);
+    float cmpDepth = lightNDC.z - ShadowBias(N, l);
+
+    if (ShadowMode == 0)
+    {
+        float mapDepth = ShadowMap.SampleLevel(ShadowPointSmp, uv, 0.0f);
+        return (cmpDepth <= mapDepth) ? 1.0f : 0.0f;
+    }
+    if (ShadowMode == 1)
+    {
+        return ShadowMap.SampleCmpLevelZero(ShadowCmpSmp, uv, cmpDepth);
+    }
+    float s = 0.0f;
+    for (int dy = -1; dy <= 1; ++dy)
+    {
+        [unroll]
+        for (int dx = -1; dx <= 1; ++dx)
+        {
+            s += ShadowMap.SampleCmpLevelZero(ShadowCmpSmp, uv, cmpDepth, int2(dx, dy));
+        }
+    }
+    return s / 9.0f;
+
+
+
+}
 
 float4 main(PS_IN input) : SV_TARGET
 {
     float3 sampleColor = objTexture.Sample(objSamplerState, input.uv);
+
+    float3 N = normalize(input.inNormal);
+    float3 V = normalize(cameraPos - input.inWorldPos);
+
     float3 lighting = ambientColor * ambientStrength;
 
-    float3 viewDir = normalize(cameraPos - input.inWorldPos);
+    float shadow = ShadowDirectional(input.inWorldPos, N);
 
-    lighting += CalcDirectional(input.inNormal, viewDir);
+    lighting += shadow * CalcDirectional(N, V);
 
     for (uint j = 0; j < pointLightCount && j < MAX_POINT_LIGHTS; j++)
     {
-        lighting += CalcPoint(pointLights[j], input.inNormal, input.inWorldPos, viewDir);
+        lighting += CalcPoint(pointLights[j], N, input.inWorldPos, V);
     }
 
     for (uint k = 0; k < spotLightCount && k < MAX_SPOT_LIGHTS; k++)
     {
-        lighting += CalcSpot(spotLights[k], input.inNormal, input.inWorldPos, viewDir);
+        lighting += CalcSpot(spotLights[k], N, input.inWorldPos, V);
     }
 
 

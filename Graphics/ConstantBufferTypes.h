@@ -72,5 +72,18 @@ struct CB_PS_Material {
     float emissiveStrength = 0.0f;
 };
 
+struct CB_PS_ShadowSettings {
+    UINT ShadowMode;
+    float DepthBias;
+    float SlopeBiasFactor;
+    float pad7;
+};
+
+struct CB_PS_LightVP {
+    DX::XMMATRIX mat;
+    DX::XMFLOAT2 shadowTexelSize;
+    DX::XMFLOAT2 pad;
+};
+
 
 #endif //D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H
