@@ -75,15 +75,12 @@ struct CB_PS_Material {
 struct CB_PS_ShadowSettings {
     UINT ShadowMode;
     float DepthBias;
-    float SlopeBiasFactor;
-    float pad7;
+    DX::XMFLOAT2 shadowTexelSize;
 };
 
-struct CB_PS_LightVP {
-    DX::XMMATRIX mat;
-    DX::XMFLOAT2 shadowTexelSize;
-    DX::XMFLOAT2 pad;
-};
+// struct CB_PS_LightVP {
+//     DX::XMMATRIX mat;
+// };
 
 
 #endif //D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H

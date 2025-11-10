@@ -108,7 +108,7 @@ public:
     void AddDynamic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
     void AddStatic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
 
-    void Render(RenderMode mode, Program &program, MaterialPred pred = nullptr);
+    void Render(RenderMode mode, Program &program, bool clearBuckets = true, MaterialPred pred = nullptr);
 
     // void RenderAll() {
     //     Render(RenderMode::Instanced);

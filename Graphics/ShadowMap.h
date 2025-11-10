@@ -28,7 +28,9 @@ public:
     const D3D11_VIEWPORT &GetViewport() const { return shadowViewport; }
 
     // Expose the CB if you bind it directly
-    ConstantBuffer<CB_PS_LightVP> &LightVPCB() { return lightVP_CB; }
+    ConstantBuffer<CB_VS_vertexshader> &LightVPCB() { return lightVP_CB; }
+
+    UINT GetSize() const { return shadowSize; }
 
 private:
     void CreateResources();
@@ -44,10 +46,9 @@ private:
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState> shadowDSS;
 
 
-
     D3D11_VIEWPORT shadowViewport{};
 
-    ConstantBuffer<CB_PS_LightVP> lightVP_CB;
+    ConstantBuffer<CB_VS_vertexshader> lightVP_CB;
 
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> shadowRS;
 

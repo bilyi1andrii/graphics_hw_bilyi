@@ -50,12 +50,11 @@ void Graphics::RenderMain(RenderMode mode) {
 
     deviceContext->PSSetConstantBuffers(4, 1, cameraPositionBuffer.GetAddressOf());
 
-    auto& lightCB = shadowMap.LightVPCB();
+    auto &lightCB = shadowMap.LightVPCB();
     deviceContext->PSSetConstantBuffers(6, 1, lightCB.GetAddressOf());
 
-    shadowSettingsBuffer.data.ShadowMode = 0;
-    // shadowSettingsBuffer.data.DepthBias = 0.0003f;
-    shadowSettingsBuffer.data.SlopeBiasFactor = 0.001f;
+    // shadowSettingsBuffer.data.ShadowMode = 1;
+    shadowSettingsBuffer.data.shadowTexelSize = { 1.0f / shadowMap.GetSize(), 1.0f / shadowMap.GetSize() };
 
     shadowSettingsBuffer.ApplyChanges();
 
@@ -70,11 +69,11 @@ void Graphics::RenderMain(RenderMode mode) {
     deviceContext->RSSetState(rasterizerState.Get());
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
 
-    ID3D11ShaderResourceView * srv = shadowMap.GetSRV();
+    ID3D11ShaderResourceView *srv = shadowMap.GetSRV();
     deviceContext->PSSetShaderResources(1, 1, &srv);
 
-    ID3D11SamplerState *samplers[2] = {samplerState.Get(), shadowMap.GetShadowSampler()};
-    deviceContext->PSSetSamplers(0, 2, samplers);
+    ID3D11SamplerState *samplers[3] = {samplerState.Get(), shadowMap.GetShadowSampler(), shadowCmpSmp.Get()};
+    deviceContext->PSSetSamplers(0, 3, samplers);
 
     const auto VP = camera.GetViewMatrix() * camera.GetProjectionMatrix();
 
@@ -82,12 +81,8 @@ void Graphics::RenderMain(RenderMode mode) {
     constantBuffer.ApplyChanges();
     deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 
-    geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
-    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
-
-
     geometry.Render(RenderMode::NonInstanced, program_not_inst);
-    geometry.Render(RenderMode::NonInstanced, program_emissive, [](const Material& m) { return m.hasEmissive(); });
+    geometry.Render(RenderMode::NonInstanced, program_emissive, true, [](const Material &m) { return m.hasEmissive(); });
 }
 
 
@@ -100,7 +95,7 @@ void Graphics::RenderShadow() {
     shadowMap.SetLightVP(LightVP);
     shadowMap.Begin();
 
-    geometry.Render(RenderMode::NonInstanced, program_shadow);
+    geometry.Render(RenderMode::NonInstanced, program_shadow, false);
 
     shadowMap.End(renderTargetView.Get(), depthStencilView.Get(), mainViewPort);
 }
@@ -117,13 +112,22 @@ void Graphics::RenderFrame(RenderMode mode) {
     ImGui::DragFloat3("Translation X/Y/Z", ui.translationOffset, 0.1f, -50.f, 50.f);
     ImGui::DragFloat("Spotlight Strength", &ui.lightStrength, 0.1f, 0.0f, 3.0f);
 
-    ImGui::DragFloat("Shadow Bias", &ui.shadowBias, 0.1f, 0.0001f, 1.0f);
+    static const char* shadowItems[] = {
+        "0: No PCF, No Comparison Sampler",
+        "1: Comparison Sampler",
+        "2: PCF",
+        "3: PCF, Comparison Sampler"
+    };
+
+    ImGui::Combo("Shadow Mode", &ui.shadowMode, shadowItems, IM_ARRAYSIZE(shadowItems));
+    ImGui::DragFloat("Shadow Bias", &ui.shadowBias, 0.001f, 0.00001f, 1.0f);
 
     ImGui::End();
 
     girlie.SetPosition(ui.translationOffset[0], ui.translationOffset[1], ui.translationOffset[2]);
     lights.spots[spotLight].strength = ui.lightStrength;
     shadowSettingsBuffer.data.DepthBias = ui.shadowBias;
+    shadowSettingsBuffer.data.ShadowMode = ui.shadowMode;
 
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
@@ -276,11 +280,18 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
             mainViewPort = vp;
         }
 
-        if (!shadowMap.Initialize(device.Get(), deviceContext.Get(), 2048)) {
+        if (!shadowMap.Initialize(device.Get(), deviceContext.Get(), 4096)) {
             ErrorLogger::Log("Failed to initialize shadow map.");
             return false;
         }
 
+        D3D11_SAMPLER_DESC csd = {};
+        csd.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT; // or *_POINT for crisper results
+        csd.AddressU = csd.AddressV = csd.AddressW = D3D11_TEXTURE_ADDRESS_BORDER;
+        csd.ComparisonFunc = D3D11_COMPARISON_LESS_EQUAL;
+        csd.BorderColor[0] = csd.BorderColor[1] = csd.BorderColor[2] = csd.BorderColor[3] = 1.0f;
+        hr = device->CreateSamplerState(&csd, &shadowCmpSmp);
+        COM_ERROR_IF_FAILED(hr, "Failed to create comparison sampler state.");
 
         return true;
     } catch (COMException &exception) {
@@ -338,7 +349,6 @@ bool Graphics::InitializeShaders() {
 
     if (!pixelshader_emissive.Initialize(device, L"../shaders_bin/ps_emissive.cso"))
         return false;
-
 
 
     program_inst.vs = vertexshader_inst.GetShader();
@@ -401,7 +411,8 @@ bool Graphics::InitializeShaders() {
 
     numElements = ARRAYSIZE(layoutShadowNotInst);
 
-    if (!vs_shadow_not_inst.Initialize(device, L"../shaders_bin/vs_shadow_not_inst.cso", layoutShadowNotInst, numElements))
+    if (!vs_shadow_not_inst.Initialize(device, L"../shaders_bin/vs_shadow_not_inst.cso", layoutShadowNotInst,
+                                       numElements))
         return false;
 
     program_shadow.il = vs_shadow_not_inst.GetInputLayout();
@@ -608,7 +619,7 @@ bool Graphics::InitializeScene() {
 
         DirectX::XMFLOAT4X4 WT{};
         DirectX::XMStoreFloat4x4(&WT,
-                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -5.1f, 0.0f)));
+                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -0.001f, 0.0f)));
         geometry.AddStatic(RenderMode::NonInstanced, groundKey, WT);
 
         return true;

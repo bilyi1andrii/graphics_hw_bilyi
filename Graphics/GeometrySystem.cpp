@@ -109,7 +109,7 @@ void GeometrySystem::AddStatic(RenderMode p, const BatchKey &k, const DX::XMFLOA
 }
 
 
-void GeometrySystem::Render(RenderMode mode, Program &program, MaterialPred pred) {
+void GeometrySystem::Render(RenderMode mode, Program &program, bool clearBuckets, MaterialPred pred) {
     auto &statics = bucketsFor(mode, ObjectType::Static);
     auto &dynamics = bucketsFor(mode, ObjectType::Dynamic);
 
@@ -175,5 +175,6 @@ void GeometrySystem::Render(RenderMode mode, Program &program, MaterialPred pred
     renderList(dynamics);
 
 
-    for (auto &b: dynamics) b.instances.clear();
+    if (clearBuckets)
+        for (auto &b: dynamics) b.instances.clear();
 }

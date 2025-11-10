@@ -1,6 +1,11 @@
 #define MAX_POINT_LIGHTS 8
 #define MAX_SPOT_LIGHTS 4
 
+static const uint SHADOW_BASIC = 0; // no PCF, no comparison sampler
+static const uint SHADOW_CMP = 1; // comparison sampler, no pcf
+static const uint SHADOW_PCF_SW = 2; // software PCF
+static const uint SHADOW_PCF_HW = 3; // PCF + comparison sampler
+
 struct PS_IN
 {
     float4 pos : SV_POSITION;
@@ -71,16 +76,13 @@ cbuffer CB_CameraPosition : register(b4)
 cbuffer CB_LightVP : register(b6)
 {
     float4x4 lightViewProj;
-    float2 shadowTexelSize;
-    float2 pad_b5;
 }
 
 cbuffer CB_ShadowSettings : register(b7)
 {
     uint ShadowMode;
     float DepthBias;
-    float SlopeBiasFactor;
-    float pad7;
+    float2 shadowTexelSize;
 }
 
 Texture2D objTexture : register(t0);
@@ -147,11 +149,47 @@ float3 CalcSpot(SpotLight L, float3 N, float3 WP, float3 VD)
 }
 
 
-float ShadowBias(float3 N, float3 L)
+float ShadowBias(float3 N, float3 lightDir)
 {
-    //float slope = 1.0f - saturate(dot(N, -L));
-    //return DepthBias + slope * SlopeBiasFactor * DepthBias;
     return DepthBias;
+}
+
+float ShadowCompareRaw(float2 uv, float refDepth)
+{
+    float mapDepth = ShadowMap.SampleLevel(ShadowPointSmp, uv, 0.0f);
+    return (refDepth <= mapDepth) ? 1.0f : 0.0f;
+}
+
+float PCF_SW_Box(float2 uv, float refDepth, int radiusPx)
+{
+    float sum = 0.0f;
+    int taps = 0;
+    for (int dy = -radiusPx; dy <= radiusPx; ++dy)
+    {
+        for (int dx = -radiusPx; dx <= radiusPx; ++dx)
+        {
+            float2 duv = float2(dx, dy) * shadowTexelSize;
+            sum += ShadowCompareRaw(uv + duv, refDepth);
+            ++taps;
+        }
+    }
+    return sum / taps;
+}
+
+float PCF_HW_Box(float2 uv, float refDepth, int radiusPx)
+{
+    float sum = 0.0f;
+	int taps = 0;
+    for (int dy = -radiusPx; dy <= radiusPx; ++dy)
+    {
+        for (int dx = -radiusPx; dx <= radiusPx; ++dx)
+        {
+            float2 duv = float2(dx, dy) * shadowTexelSize;
+            sum += ShadowMap.SampleCmpLevelZero(ShadowCmpSmp, uv + duv, refDepth);
+            ++taps;
+        }
+    }
+    return sum / taps;
 }
 
 float ShadowDirectional(float3 worldPos, float3 N)
@@ -159,44 +197,34 @@ float ShadowDirectional(float3 worldPos, float3 N)
     float4 lightClip = mul(float4(worldPos, 1.0f), lightViewProj);
     float3 lightNDC = lightClip.xyz / lightClip.w;
 
+    float2 uv = lightNDC.xy * float2(0.5, -0.5) + float2(0.5, 0.5);
+
     if (lightNDC.x < -1.0f || lightNDC.x > 1.0f ||
         lightNDC.y < -1.0f || lightNDC.y > 1.0f ||
         lightNDC.z < 0.0f || lightNDC.z > 1.0f)
     {
         return 1.0f;
     }
-    float4x4 biasMatrix = float4x4(
-                 0.5f, 0.0f, 0.0f, 0.0f,
-                 0.0f, -0.5f, 0.0f, 0.0f,
-                 0.0f, 0.0f, 1.0f, 0.0f,
-                 0.5f, 0.5f, 0.0f, 1.0f
-             );
-
-    float2 uv = mul(lightClip, biasMatrix).xy;
-    // float2 uv = lightNDC.xy * 0.5f + 0.5f;
 
     float3 l = normalize(dirDirection);
     float cmpDepth = lightNDC.z - ShadowBias(N, l);
 
-    if (ShadowMode == 0)
+    if (ShadowMode == SHADOW_BASIC)
     {
-        float mapDepth = ShadowMap.SampleLevel(ShadowPointSmp, uv, 0.0f);
-        return (cmpDepth <= mapDepth) ? 1.0f : 0.0f;
+        return ShadowCompareRaw(uv, cmpDepth);
     }
-    if (ShadowMode == 1)
+    else if (ShadowMode == SHADOW_CMP)
     {
         return ShadowMap.SampleCmpLevelZero(ShadowCmpSmp, uv, cmpDepth);
     }
-    float s = 0.0f;
-    for (int dy = -1; dy <= 1; ++dy)
+    else if (ShadowMode == SHADOW_PCF_SW)
     {
-        [unroll]
-        for (int dx = -1; dx <= 1; ++dx)
-        {
-            s += ShadowMap.SampleCmpLevelZero(ShadowCmpSmp, uv, cmpDepth, int2(dx, dy));
-        }
+        return PCF_SW_Box(uv, cmpDepth, /*radiusPx=*/1);
     }
-    return s / 9.0f;
+    else // SHADOW_PCF_HW
+    {
+        return PCF_HW_Box(uv, cmpDepth, /*radiusPx=*/1);
+    }
 
 
 

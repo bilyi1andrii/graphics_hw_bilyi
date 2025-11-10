@@ -20,7 +20,8 @@
 struct UiState {
     float lightStrength = 1.0f;
     float translationOffset[3] = {0.0f, 5.0f, 50.0f};
-    float shadowBias = 0.001f;
+    float shadowBias = 0.002f;
+    int shadowMode = 0;
 };
 
 class Graphics {
@@ -81,6 +82,7 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState;
     Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerState;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> shadowCmpSmp;
 
     int windowHeight = 0;
     int windowWidth = 0;
