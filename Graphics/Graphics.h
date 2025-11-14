@@ -79,6 +79,8 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthStencilBuffer;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depthStencilState;
 
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depthStencilStateNoWrite;
+    Microsoft::WRL::ComPtr<ID3D11BlendState> alphaBlendState;
 
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState;
     Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerState;
@@ -98,6 +100,16 @@ private:
     BatchKey groundKey{};
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
 
+    GameObject square_red;
+    BatchKey square_red_key;
+
+
+    GameObject square_blue;
+    BatchKey square_blue_key;
+
+    GameObject square_green;
+    BatchKey square_green_key;
+
 
     // Text
     std::unique_ptr<DX::SpriteBatch> spriteBatch;
@@ -108,7 +120,6 @@ private:
 
     ShadowMap shadowMap;
     D3D11_VIEWPORT mainViewPort{};
-
 };
 
 

@@ -47,17 +47,13 @@ void Graphics::RenderFPS() {
 void Graphics::RenderMain(RenderMode mode) {
     cameraPositionBuffer.data.position = camera.GetPositionFloat3();
     cameraPositionBuffer.ApplyChanges();
-
     deviceContext->PSSetConstantBuffers(4, 1, cameraPositionBuffer.GetAddressOf());
 
     auto &lightCB = shadowMap.LightVPCB();
     deviceContext->PSSetConstantBuffers(6, 1, lightCB.GetAddressOf());
 
-    // shadowSettingsBuffer.data.ShadowMode = 1;
-    shadowSettingsBuffer.data.shadowTexelSize = { 1.0f / shadowMap.GetSize(), 1.0f / shadowMap.GetSize() };
-
+    shadowSettingsBuffer.data.shadowTexelSize = {1.0f / shadowMap.GetSize(), 1.0f / shadowMap.GetSize()};
     shadowSettingsBuffer.ApplyChanges();
-
     deviceContext->PSSetConstantBuffers(7, 1, shadowSettingsBuffer.GetAddressOf());
 
     lights.uploadAndBind(deviceContext.Get());
@@ -67,7 +63,7 @@ void Graphics::RenderMain(RenderMode mode) {
     deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
     deviceContext->RSSetState(rasterizerState.Get());
-    deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
+    // deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
 
     ID3D11ShaderResourceView *srv = shadowMap.GetSRV();
     deviceContext->PSSetShaderResources(1, 1, &srv);
@@ -76,13 +72,26 @@ void Graphics::RenderMain(RenderMode mode) {
     deviceContext->PSSetSamplers(0, 3, samplers);
 
     const auto VP = camera.GetViewMatrix() * camera.GetProjectionMatrix();
-
     constantBuffer.data.mat = XMMatrixTranspose(VP); // remove Transpose if row_major in HLSL
     constantBuffer.ApplyChanges();
     deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 
+    // ----------- OPAQUE PASS (depth write ON, no blending) ------------
+    deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
+    float blendFactor[4] = {0, 0, 0, 0};
+    deviceContext->OMSetBlendState(nullptr, blendFactor, 0xFFFFFFFF);
+
     geometry.Render(RenderMode::NonInstanced, program_not_inst);
-    geometry.Render(RenderMode::NonInstanced, program_emissive, true, [](const Material &m) { return m.hasEmissive(); });
+    // ----------- EMISSIVE PASS (still opaque-style for now) -----------
+    geometry.Render(RenderMode::NonInstanced, program_emissive, true,
+                    [](const Material &m) { return m.hasEmissive(); });
+
+    // ----------- TRANSPARENT PASS (Painter's algorithm) ---------------
+    deviceContext->OMSetDepthStencilState(depthStencilStateNoWrite.Get(), 0);
+    deviceContext->OMSetBlendState(alphaBlendState.Get(), blendFactor, 0xFFFFFFFF);
+
+    geometry.RenderTransparent(camera.GetPositionFloat3(), program_not_inst);
+
 }
 
 
@@ -112,7 +121,7 @@ void Graphics::RenderFrame(RenderMode mode) {
     ImGui::DragFloat3("Translation X/Y/Z", ui.translationOffset, 0.1f, -50.f, 50.f);
     ImGui::DragFloat("Spotlight Strength", &ui.lightStrength, 0.1f, 0.0f, 3.0f);
 
-    static const char* shadowItems[] = {
+    static const char *shadowItems[] = {
         "0: No PCF, No Comparison Sampler",
         "1: Comparison Sampler",
         "2: PCF",
@@ -131,6 +140,24 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
+
+    DirectX::XMFLOAT4X4 squareWorld{};
+    DirectX::XMStoreFloat4x4(&squareWorld,
+        DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 0.5f, 1.0f)));
+
+    geometry.AddTransparent(square_red_key, squareWorld);
+
+
+    DirectX::XMStoreFloat4x4(&squareWorld,
+       DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 0.5f, 1.1f)));
+
+    geometry.AddTransparent(square_green_key, squareWorld);
+
+    DirectX::XMStoreFloat4x4(&squareWorld,
+       DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 0.5f, 1.2f)));
+
+    // geometry.AddTransparent(square_blue_key, squareWorld);
+
 
     RenderShadow();
     RenderMain(mode);
@@ -232,6 +259,32 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         hr = device->CreateDepthStencilState(&depthstencildesc, depthStencilState.GetAddressOf());
         COM_ERROR_IF_FAILED(hr, "Failed to create depth stencil state.");
 
+        D3D11_DEPTH_STENCIL_DESC depthTransparentDesc = depthstencildesc;
+        depthTransparentDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+
+        hr = device->CreateDepthStencilState(&depthTransparentDesc,
+                                             depthStencilStateNoWrite.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create transparent depth stencil state.");
+
+        D3D11_BLEND_DESC bd = {};
+        bd.AlphaToCoverageEnable = FALSE;
+        bd.IndependentBlendEnable = FALSE;
+
+        auto &rt0 = bd.RenderTarget[0];
+        rt0.BlendEnable = TRUE;
+        rt0.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+
+        rt0.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+        rt0.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+        rt0.BlendOp = D3D11_BLEND_OP_ADD;
+
+        rt0.SrcBlendAlpha = D3D11_BLEND_ONE;
+        rt0.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+        rt0.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+
+        hr = device->CreateBlendState(&bd, alphaBlendState.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create alpha blend state.");
+
         //Create the Viewport
         D3D11_VIEWPORT viewport = {};
 
@@ -292,6 +345,7 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         csd.BorderColor[0] = csd.BorderColor[1] = csd.BorderColor[2] = csd.BorderColor[3] = 1.0f;
         hr = device->CreateSamplerState(&csd, &shadowCmpSmp);
         COM_ERROR_IF_FAILED(hr, "Failed to create comparison sampler state.");
+
 
         return true;
     } catch (COMException &exception) {
@@ -382,21 +436,6 @@ bool Graphics::InitializeShaders() {
     program_not_inst.ps = pixelshader_light.GetShader();
     program_not_inst.il = vertexshader_not_inst.GetInputLayout();
 
-    // D3D11_BLEND_DESC bd = {};
-    // bd.RenderTarget[0].BlendEnable = TRUE;
-    // bd.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
-    // bd.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
-    // bd.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
-    // bd.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
-    // bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
-    // bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
-    // bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
-    //
-    // // Depth: test but don’t write
-    // D3D11_DEPTH_STENCIL_DESC dd = {};
-    // dd.DepthEnable = TRUE;
-    // dd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
-    // dd.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
 
     program_emissive.vs = vertexshader_not_inst.GetShader();
     program_emissive.ps = pixelshader_emissive.GetShader();
@@ -439,7 +478,7 @@ bool Graphics::InitializeScene() {
         COM_ERROR_IF_FAILED(hr, "Failed to initialize light buffer.");
 
         lights.ambientColor = {1.0f, 1.0f, 1.0f};
-        lights.ambientStrength = 0.06f;
+        lights.ambientStrength = 0.16f;
         lights.shininess = 128;
         lights.specularColor = {1.0f, 1.0f, 1.0f};
 
@@ -621,6 +660,38 @@ bool Graphics::InitializeScene() {
         DirectX::XMStoreFloat4x4(&WT,
                                  DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -0.001f, 0.0f)));
         geometry.AddStatic(RenderMode::NonInstanced, groundKey, WT);
+
+
+        filePath = "../Data/Objects/square/square.obj";
+
+        if (!square_red.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        square_red.GetModelNotConst().SetSolidDiffuseColor(Color(150, 15, 100));
+
+        square_red_key = geometry.RegisterModel(square_red.GetModel())[0];
+
+        if (!square_green.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        square_green.GetModelNotConst().SetSolidDiffuseColor(Color(100, 190, 20));
+
+        square_green_key = geometry.RegisterModel(square_green.GetModel())[0];
+
+
+        if (!square_blue.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        square_blue.GetModelNotConst().SetSolidDiffuseColor(Color(0, 0, 255));
+
+        square_blue_key = geometry.RegisterModel(square_blue.GetModel())[0];
+
 
         return true;
     } catch (COMException &exception) {

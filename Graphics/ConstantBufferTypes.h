@@ -70,6 +70,7 @@ struct CB_PS_SpotLights {
 struct CB_PS_Material {
     DX::XMFLOAT3 emissiveColor {0, 0, 0};
     float emissiveStrength = 0.0f;
+    float opacity = 1.0f;
 };
 
 struct CB_PS_ShadowSettings {

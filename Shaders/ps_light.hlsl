@@ -73,6 +73,13 @@ cbuffer CB_CameraPosition : register(b4)
     float camera_pad;
 }
 
+cbuffer CB_Material : register(b5)
+{
+    float3 emissiveColor;
+    float emissiveStrength;
+	float materialOpacity;
+}
+
 cbuffer CB_LightVP : register(b6)
 {
     float4x4 lightViewProj;
@@ -232,7 +239,9 @@ float ShadowDirectional(float3 worldPos, float3 N)
 
 float4 main(PS_IN input) : SV_TARGET
 {
-    float3 sampleColor = objTexture.Sample(objSamplerState, input.uv);
+	float4 tex = objTexture.Sample(objSamplerState, input.uv);
+
+    float3 sampleColor = tex.rgb;
 
     float3 N = normalize(input.inNormal);
     float3 V = normalize(cameraPos - input.inWorldPos);
@@ -256,6 +265,6 @@ float4 main(PS_IN input) : SV_TARGET
 
     float3 finalColor = sampleColor * lighting;
 
-    return float4(finalColor, 1.0);
+    return float4(finalColor, materialOpacity);
 
 }

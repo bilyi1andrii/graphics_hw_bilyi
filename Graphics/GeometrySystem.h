@@ -39,6 +39,7 @@ struct Material {
     std::vector<Texture> textures;
     DX::XMFLOAT3 emissiveColor = {0, 0, 0};
     float emissiveStrength = 0.0f;
+    float opacity = 1.0f;
 
     bool hasEmissive() const { return emissiveStrength > 0.0f; }
 };
@@ -78,6 +79,11 @@ struct InstanceData {
     DirectX::XMFLOAT4X4 world;
 };
 
+struct Bucket {
+    BatchKey key;
+    InstanceData instance{};
+};
+
 struct BatchBucket {
     BatchKey key;
     std::vector<InstanceData> instances;
@@ -109,6 +115,11 @@ public:
     void AddStatic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
 
     void Render(RenderMode mode, Program &program, bool clearBuckets = true, MaterialPred pred = nullptr);
+
+    void AddTransparent(const BatchKey& key,
+                        const DirectX::XMFLOAT4X4& world);
+
+    void RenderTransparent(const DirectX::XMFLOAT3& cameraPos, Program& program);
 
     // void RenderAll() {
     //     Render(RenderMode::Instanced);
@@ -156,6 +167,7 @@ private:
 
     void AddObject(RenderMode mode, ObjectType obj_type, const BatchKey &key, const DX::XMFLOAT4X4 &world);
 
+
     template<class AddFunc>
     static void submitGrid(const GameObject &go, const std::vector<BatchKey> &keys, int rows, int cols,
                            float spacingX, float spacingZ, AddFunc &&add_func) {
@@ -190,6 +202,8 @@ private:
     std::vector<BatchBucket> bucketsNonInstancedDynamic;
     std::vector<BatchBucket> bucketsInstancedStatic;
     std::vector<BatchBucket> bucketsNonInstancedStatic;
+
+    std::vector<Bucket> transparentNonInstanced;
 
     std::vector<MeshGpu *> meshPool;
     std::vector<Material *> materialPool;

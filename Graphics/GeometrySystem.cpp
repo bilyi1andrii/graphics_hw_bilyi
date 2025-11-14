@@ -25,7 +25,6 @@ bool GeometrySystem::Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx) {
 
         hr = materialCB.Initialize(device, deviceContext);
         COM_ERROR_IF_FAILED(hr, "Failed to initialize material CB.");
-
     } catch (COMException &exception) {
         ErrorLogger::Log(exception);
         return false;
@@ -57,6 +56,7 @@ std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model) {
 
         auto mat = makeMat();
         mat->textures = m.GetTextures();
+        mat->opacity = m.GetOpacity();
 
         out.push_back(BatchKey{mesh, mat});
     }
@@ -71,13 +71,13 @@ BatchKey GeometrySystem::RegisterCPU(ID3D11Device *in_device,
     IndexBuffer tmpIB;
     tmpIB.Initialize(in_device, meshCPU.indices.data(), (UINT) meshCPU.indices.size());
 
-    MeshGpu* mesh = makeMesh();
+    MeshGpu *mesh = makeMesh();
     mesh->vb = tmpVB.Get();
     mesh->ib = tmpIB.Get();
     mesh->indexCount = tmpIB.IndexCount();
     mesh->transformMatrix = DX::XMMatrixIdentity();
 
-    Material* mat = makeMat();
+    Material *mat = makeMat();
     Texture t;
     t.SetFromSRV(albedoSRV);
     mat->textures.push_back(t);
@@ -177,4 +177,84 @@ void GeometrySystem::Render(RenderMode mode, Program &program, bool clearBuckets
 
     if (clearBuckets)
         for (auto &b: dynamics) b.instances.clear();
+}
+
+
+using DX::XMFLOAT3;
+using DX::XMFLOAT4X4;
+
+// helper – local to this file
+static float distSq(const XMFLOAT3& a, const XMFLOAT3& b) {
+    float dx = a.x - b.x;
+    float dy = a.y - b.y;
+    float dz = a.z - b.z;
+    return dx*dx + dy*dy + dz*dz;
+}
+
+void GeometrySystem::AddTransparent(const BatchKey& key,
+                                    const XMFLOAT4X4& world)
+{
+    Bucket t{};
+    t.key = key;
+    t.instance.world = world;
+    transparentNonInstanced.push_back(t);
+}
+
+void GeometrySystem::RenderTransparent(const XMFLOAT3& cameraPos, Program& program)
+{
+    if (transparentNonInstanced.empty())
+        return;
+
+    // Painter's algorithm: sort BACK-TO-FRONT (largest distance first)
+    std::sort(transparentNonInstanced.begin(), transparentNonInstanced.end(),
+              [&](const Bucket& a, const Bucket& b) {
+                  XMFLOAT4X4 worldA = a.instance.world;
+                  XMFLOAT3 translationA(worldA._41, worldA._42, worldA._43);
+                  XMFLOAT4X4 worldB = b.instance.world;
+                  XMFLOAT3 translationB(worldB._41, worldB._42, worldB._43);
+                  return distSq(translationA, cameraPos) > distSq(translationB, cameraPos);
+              });
+
+    program.Bind(deviceContext);
+
+    for (auto& t : transparentNonInstanced) {
+        auto& key = t.key;
+
+        const UINT stride = sizeof(Vertex);
+        const UINT offset = 0;
+        ID3D11Buffer* vb = key.mesh->vb.Get();
+        deviceContext->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
+        deviceContext->IASetIndexBuffer(key.mesh->ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+        deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+        ID3D11ShaderResourceView* srv0 = FindDiffuseSRV(*key.material);
+        if (srv0)
+            deviceContext->PSSetShaderResources(0, 1, &srv0);
+        else {
+            ID3D11ShaderResourceView* nullSRV = nullptr;
+            deviceContext->PSSetShaderResources(0, 1, &nullSRV);
+        }
+
+        // you may want alpha in the material later, but for now we reuse emissive CB if needed
+        if (key.material->emissiveStrength > 0.0f) {
+            materialCB.data.emissiveColor = key.material->emissiveColor;
+            materialCB.data.emissiveStrength = key.material->emissiveStrength;
+            // materialCB.ApplyChanges();
+            // deviceContext->PSSetConstantBuffers(5, 1, materialCB.GetAddressOf());
+        }
+
+        // set per-object world matrix
+        objectCB.data.world = t.instance.world;
+        objectCB.ApplyChanges();
+        deviceContext->VSSetConstantBuffers(1, 1, objectCB.GetAddressOf());
+
+
+        materialCB.data.opacity = key.material->opacity;
+        materialCB.ApplyChanges();
+        deviceContext->PSSetConstantBuffers(5, 1, materialCB.GetAddressOf());
+
+        deviceContext->DrawIndexed(key.mesh->indexCount, 0, 0);
+    }
+
+    transparentNonInstanced.clear();
 }
