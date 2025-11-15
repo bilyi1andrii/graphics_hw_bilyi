@@ -41,55 +41,44 @@ cbuffer CB_Frame : register(b0)
 {
     float3 ambientColor;
     float ambientStrength;
+
     uint pointLightCount;
     uint spotLightCount;
     float shininess;
     float pad_frame0;
+
     float3 specularColor;
     float pad_frame1;
-}
 
-cbuffer CB_DirectionalLight : register(b1)
-{
     float3 dirDirection;
     float dirStrength;
+
     float3 dirColor;
-    float pad0;
-}
+    float pad_frame2;
 
-cbuffer CB_PointLights : register(b2)
-{
     PointLight pointLights[MAX_POINT_LIGHTS];
-}
 
-cbuffer CB_SpotLights : register(b3)
-{
     SpotLight spotLights[MAX_SPOT_LIGHTS];
-}
 
-cbuffer CB_CameraPosition : register(b4)
-{
     float3 cameraPos;
-    float camera_pad;
 }
 
-cbuffer CB_Material : register(b5)
+
+cbuffer CB_Material : register(b1)
 {
     float3 emissiveColor;
     float emissiveStrength;
-	float materialOpacity;
+    float materialOpacity;
 }
 
-cbuffer CB_LightVP : register(b6)
-{
-    float4x4 lightViewProj;
-}
 
-cbuffer CB_ShadowSettings : register(b7)
+cbuffer CB_Shadow : register(b2)
 {
     uint ShadowMode;
     float DepthBias;
     float2 shadowTexelSize;
+
+    float4x4 lightViewProj;
 }
 
 Texture2D objTexture : register(t0);
@@ -186,7 +175,7 @@ float PCF_SW_Box(float2 uv, float refDepth, int radiusPx)
 float PCF_HW_Box(float2 uv, float refDepth, int radiusPx)
 {
     float sum = 0.0f;
-	int taps = 0;
+    int taps = 0;
     for (int dy = -radiusPx; dy <= radiusPx; ++dy)
     {
         for (int dx = -radiusPx; dx <= radiusPx; ++dx)
@@ -239,7 +228,7 @@ float ShadowDirectional(float3 worldPos, float3 N)
 
 float4 main(PS_IN input) : SV_TARGET
 {
-	float4 tex = objTexture.Sample(objSamplerState, input.uv);
+    float4 tex = objTexture.Sample(objSamplerState, input.uv);
 
     float3 sampleColor = tex.rgb;
 

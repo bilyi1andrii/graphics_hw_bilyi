@@ -45,25 +45,27 @@ void Graphics::RenderFPS() {
 
 
 void Graphics::RenderMain(RenderMode mode) {
-    cameraPositionBuffer.data.position = camera.GetPositionFloat3();
-    cameraPositionBuffer.ApplyChanges();
-    deviceContext->PSSetConstantBuffers(4, 1, cameraPositionBuffer.GetAddressOf());
+    auto &lightCB = shadowMap.LightVPCB().data.mat;
 
-    auto &lightCB = shadowMap.LightVPCB();
-    deviceContext->PSSetConstantBuffers(6, 1, lightCB.GetAddressOf());
-
+    shadowSettingsBuffer.data.lightViewProj = lightCB;
     shadowSettingsBuffer.data.shadowTexelSize = {1.0f / shadowMap.GetSize(), 1.0f / shadowMap.GetSize()};
     shadowSettingsBuffer.ApplyChanges();
-    deviceContext->PSSetConstantBuffers(7, 1, shadowSettingsBuffer.GetAddressOf());
+    deviceContext->PSSetConstantBuffers(2, 1, shadowSettingsBuffer.GetAddressOf());
 
     lights.uploadAndBind(deviceContext.Get());
+    auto &FrameCB = lights.GetBuffer();
+    FrameCB.data.cameraPosition = camera.GetPositionFloat3();
+
+    FrameCB.ApplyChanges();
+
+    deviceContext->PSSetConstantBuffers(0, 1, FrameCB.GetAddressOf());
+
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
     deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
     deviceContext->RSSetState(rasterizerState.Get());
-    // deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
 
     ID3D11ShaderResourceView *srv = shadowMap.GetSRV();
     deviceContext->PSSetShaderResources(1, 1, &srv);
@@ -78,7 +80,6 @@ void Graphics::RenderMain(RenderMode mode) {
 
     // ----------- OPAQUE PASS (depth write ON, no blending) ------------
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
-    // float blendFactor[4] = {0, 0, 0, 0};
     deviceContext->OMSetBlendState(nullptr, NULL, 0xFFFFFFFF);
 
     geometry.Render(RenderMode::NonInstanced, program_not_inst);
@@ -142,17 +143,6 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
-
-    // DirectX::XMStoreFloat4x4(&squareWorld,
-    //    DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 0.5f, 1.1f)));
-    //
-    // geometry.AddTransparent(square_green_key, squareWorld);
-    //
-    // DirectX::XMStoreFloat4x4(&squareWorld,
-    //    DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 0.5f, 1.2f)));
-
-    // geometry.AddTransparent(square_blue_key, squareWorld);
-
 
     RenderShadow();
     RenderMain(mode);
@@ -465,9 +455,6 @@ bool Graphics::InitializeScene() {
         HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
 
-        hr = cameraPositionBuffer.Initialize(device.Get(), deviceContext.Get());
-        COM_ERROR_IF_FAILED(hr, "Failed to initialize camera position buffer.");
-
         hr = shadowSettingsBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize shadow settings buffer.");
 
@@ -662,7 +649,6 @@ bool Graphics::InitializeScene() {
 
 
         filePath = "../Data/Objects/square/Grass_Block.obj";
-        // Data/Objects/christmas/Christmas_Ball_Sketchfab.fbx
 
         if (!square_red.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
@@ -682,46 +668,11 @@ bool Graphics::InitializeScene() {
             return false;
         }
 
-        // square_green.GetModelNotConst().SetSolidDiffuseColor(Color(100, 190, 20));
-
-        // square_green.SetPosition(0.0f, 5.0f, 10.0f);
-
         square_green_key = geometry.RegisterModel(square_green.GetModel());
-        //
-        //
-        // if (!square_blue.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
-        //     ErrorLogger::Log("Model loading failed!");
-        //     return false;
-        // }
-        //
-        // square_blue.GetModelNotConst().SetSolidDiffuseColor(Color(0, 0, 255));
-        //
-        // square_blue_key = geometry.RegisterModel(square_blue.GetModel())[0];
 
-        DirectX::XMFLOAT4X4 squareWorld{};
-        DirectX::XMStoreFloat4x4(&squareWorld,
-        DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 5.5f, 1.0f)));
-
-        for (auto &k : square_red_key) {
-            if (k.material->opacity < 1.0f)
-                geometry.AddTransparent(k, squareWorld);
-            else
-                geometry.AddStatic(RenderMode::NonInstanced, k, squareWorld);
-        }
-
-        // DirectX::XMStoreFloat4x4(&squareWorld,
-        // DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 5.5f, 10.0f)));
-        //
-        // for (auto &k : square_green_key) {
-        //     if (k.material->opacity < 1.0f)
-        //         geometry.AddTransparent(k, squareWorld);
-        //     else
-        //         geometry.AddStatic(RenderMode::NonInstanced, k, squareWorld);
-        // }
         square_green.SetPosition(0.0f, 5.0f, 7.0f);
-        square_green.SetScale(0.3f, 0.3f, 0.3f);
-        geometry.submitGridStatic(RenderMode::NonInstanced, square_green, square_green_key, 1, 1, 0.0f,
-                                  0.0f);
+        square_green.SetScale(0.05f, 0.05f, 0.05f);
+        geometry.submitSingle(square_green_key, square_green);
 
 
         return true;

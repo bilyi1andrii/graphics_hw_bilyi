@@ -79,7 +79,7 @@ struct InstanceData {
     DirectX::XMFLOAT4X4 world;
 };
 
-struct Bucket {
+struct TransparentItem {
     BatchKey key;
     InstanceData instance{};
 };
@@ -119,12 +119,9 @@ public:
     void AddTransparent(const BatchKey& key,
                         const DirectX::XMFLOAT4X4& world);
 
-    void RenderTransparent(const DirectX::XMFLOAT3& cameraPos, Program& program);
+    void submitSingle(const std::vector<BatchKey> &keys, const GameObject & go);
 
-    // void RenderAll() {
-    //     Render(RenderMode::Instanced);
-    //     Render(RenderMode::NonInstanced);
-    // };
+    void RenderTransparent(const DirectX::XMFLOAT3& cameraPos, Program& program);
 
     BatchKey RegisterCPU(
         ID3D11Device *device,
@@ -203,7 +200,7 @@ private:
     std::vector<BatchBucket> bucketsInstancedStatic;
     std::vector<BatchBucket> bucketsNonInstancedStatic;
 
-    std::vector<Bucket> transparentNonInstanced;
+    std::vector<TransparentItem> transparentNonInstanced;
 
     std::vector<MeshGpu *> meshPool;
     std::vector<Material *> materialPool;

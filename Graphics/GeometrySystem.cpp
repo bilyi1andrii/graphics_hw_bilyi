@@ -140,7 +140,7 @@ void GeometrySystem::Render(RenderMode mode, Program &program, bool clearBuckets
                 materialCB.data.emissiveColor = key.material->emissiveColor;
                 materialCB.data.emissiveStrength = key.material->emissiveStrength;
                 materialCB.ApplyChanges();
-                deviceContext->PSSetConstantBuffers(5, 1, materialCB.GetAddressOf());
+                deviceContext->PSSetConstantBuffers(1, 1, materialCB.GetAddressOf());
             }
             if (mode == RenderMode::Instanced) {
                 const UINT instCount = static_cast<UINT>(bucket.instances.size());
@@ -180,58 +180,69 @@ void GeometrySystem::Render(RenderMode mode, Program &program, bool clearBuckets
 }
 
 
-using DX::XMFLOAT3;
-using DX::XMFLOAT4X4;
-
-// helper – local to this file
-static float distSq(const XMFLOAT3& a, const XMFLOAT3& b) {
+static float distSq(const DX::XMFLOAT3 &a, const DX::XMFLOAT3 &b) {
     float dx = a.x - b.x;
     float dy = a.y - b.y;
     float dz = a.z - b.z;
-    return dx*dx + dy*dy + dz*dz;
+    return dx * dx + dy * dy + dz * dz;
 }
 
-void GeometrySystem::AddTransparent(const BatchKey& key,
-                                    const XMFLOAT4X4& world)
-{
-    Bucket t{};
+
+
+
+void GeometrySystem::AddTransparent(const BatchKey &key,
+                                    const DX::XMFLOAT4X4 &world) {
+    TransparentItem t{};
     t.key = key;
     t.instance.world = world;
     transparentNonInstanced.push_back(t);
 }
 
-void GeometrySystem::RenderTransparent(const XMFLOAT3& cameraPos, Program& program)
-{
+void GeometrySystem::submitSingle(const std::vector<BatchKey> &keys, const GameObject &go) {
+    DX::XMFLOAT4X4 worldT{};
+
+    for (auto & k: keys) {
+        DX::XMMATRIX world = k.mesh->transformMatrix * go.GetWorldMatrix();
+
+        XMStoreFloat4x4(&worldT, DX::XMMatrixTranspose(world));
+
+        if (k.material->opacity < 1.0f)
+            AddTransparent(k, worldT);
+        else
+            AddStatic(RenderMode::NonInstanced, k, worldT);
+    }
+}
+
+void GeometrySystem::RenderTransparent(const DX::XMFLOAT3 &cameraPos, Program &program) {
     if (transparentNonInstanced.empty())
         return;
 
-    // Painter's algorithm: sort BACK-TO-FRONT (largest distance first)
     std::sort(transparentNonInstanced.begin(), transparentNonInstanced.end(),
-              [&](const Bucket& a, const Bucket& b) {
-                  XMFLOAT4X4 worldA = a.instance.world;
-                  XMFLOAT3 translationA(worldA._41, worldA._42, worldA._43);
-                  XMFLOAT4X4 worldB = b.instance.world;
-                  XMFLOAT3 translationB(worldB._41, worldB._42, worldB._43);
+              [&](const TransparentItem &a, const TransparentItem &b) {
+                  DX::XMFLOAT4X4 worldA = a.instance.world;
+                  DX::XMFLOAT3 translationA(worldA._41, worldA._42, worldA._43);
+                  DX::XMFLOAT4X4 worldB = b.instance.world;
+                  DX::XMFLOAT3 translationB(worldB._41, worldB._42, worldB._43);
                   return distSq(translationA, cameraPos) > distSq(translationB, cameraPos);
               });
 
     program.Bind(deviceContext);
 
-    for (auto& t : transparentNonInstanced) {
-        auto& key = t.key;
+    for (auto &t: transparentNonInstanced) {
+        auto &key = t.key;
 
         const UINT stride = sizeof(Vertex);
         const UINT offset = 0;
-        ID3D11Buffer* vb = key.mesh->vb.Get();
+        ID3D11Buffer *vb = key.mesh->vb.Get();
         deviceContext->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
         deviceContext->IASetIndexBuffer(key.mesh->ib.Get(), DXGI_FORMAT_R32_UINT, 0);
         deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-        ID3D11ShaderResourceView* srv0 = FindDiffuseSRV(*key.material);
+        ID3D11ShaderResourceView *srv0 = FindDiffuseSRV(*key.material);
         if (srv0)
             deviceContext->PSSetShaderResources(0, 1, &srv0);
         else {
-            ID3D11ShaderResourceView* nullSRV = nullptr;
+            ID3D11ShaderResourceView *nullSRV = nullptr;
             deviceContext->PSSetShaderResources(0, 1, &nullSRV);
         }
 
@@ -251,10 +262,11 @@ void GeometrySystem::RenderTransparent(const XMFLOAT3& cameraPos, Program& progr
 
         materialCB.data.opacity = key.material->opacity;
         materialCB.ApplyChanges();
-        deviceContext->PSSetConstantBuffers(5, 1, materialCB.GetAddressOf());
+        deviceContext->PSSetConstantBuffers(1, 1, materialCB.GetAddressOf());
 
         deviceContext->DrawIndexed(key.mesh->indexCount, 0, 0);
     }
 
     // transparentNonInstanced.clear();
 }
+

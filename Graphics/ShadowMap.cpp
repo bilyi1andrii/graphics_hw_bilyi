@@ -139,6 +139,5 @@ void ShadowMap::End(ID3D11RenderTargetView *backbufferRTV,
 
 void ShadowMap::SetLightVP(const DX::XMMATRIX &lightVP) {
     lightVP_CB.data.mat = XMMatrixTranspose(lightVP);
-    // lightVP_CB.data.shadowTexelSize = { 1.0f / shadowSize, 1.0f / shadowSize };
     lightVP_CB.ApplyChanges();
 }
