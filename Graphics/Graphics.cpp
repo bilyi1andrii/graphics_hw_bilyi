@@ -78,8 +78,8 @@ void Graphics::RenderMain(RenderMode mode) {
 
     // ----------- OPAQUE PASS (depth write ON, no blending) ------------
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
-    float blendFactor[4] = {0, 0, 0, 0};
-    deviceContext->OMSetBlendState(nullptr, blendFactor, 0xFFFFFFFF);
+    // float blendFactor[4] = {0, 0, 0, 0};
+    deviceContext->OMSetBlendState(nullptr, NULL, 0xFFFFFFFF);
 
     geometry.Render(RenderMode::NonInstanced, program_not_inst);
     // ----------- EMISSIVE PASS (still opaque-style for now) -----------
@@ -88,7 +88,9 @@ void Graphics::RenderMain(RenderMode mode) {
 
     // ----------- TRANSPARENT PASS (Painter's algorithm) ---------------
     deviceContext->OMSetDepthStencilState(depthStencilStateNoWrite.Get(), 0);
-    deviceContext->OMSetBlendState(alphaBlendState.Get(), blendFactor, 0xFFFFFFFF);
+    deviceContext->OMSetBlendState(alphaBlendState.Get(), NULL, 0xFFFFFFFF);
+
+    // deviceContext->RSSetState(rasterizerStateCullFront.Get());
 
     geometry.RenderTransparent(camera.GetPositionFloat3(), program_not_inst);
 
@@ -141,20 +143,13 @@ void Graphics::RenderFrame(RenderMode mode) {
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
 
-    DirectX::XMFLOAT4X4 squareWorld{};
-    DirectX::XMStoreFloat4x4(&squareWorld,
-        DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 0.5f, 1.0f)));
-
-    geometry.AddTransparent(square_red_key, squareWorld);
-
-
-    DirectX::XMStoreFloat4x4(&squareWorld,
-       DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 0.5f, 1.1f)));
-
-    geometry.AddTransparent(square_green_key, squareWorld);
-
-    DirectX::XMStoreFloat4x4(&squareWorld,
-       DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 0.5f, 1.2f)));
+    // DirectX::XMStoreFloat4x4(&squareWorld,
+    //    DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 0.5f, 1.1f)));
+    //
+    // geometry.AddTransparent(square_green_key, squareWorld);
+    //
+    // DirectX::XMStoreFloat4x4(&squareWorld,
+    //    DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 0.5f, 1.2f)));
 
     // geometry.AddTransparent(square_blue_key, squareWorld);
 
@@ -279,7 +274,7 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         rt0.BlendOp = D3D11_BLEND_OP_ADD;
 
         rt0.SrcBlendAlpha = D3D11_BLEND_ONE;
-        rt0.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+        rt0.DestBlendAlpha = D3D11_BLEND_ZERO;
         rt0.BlendOpAlpha = D3D11_BLEND_OP_ADD;
 
         hr = device->CreateBlendState(&bd, alphaBlendState.GetAddressOf());
@@ -306,6 +301,10 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         // rasterizerDesc.DepthClipEnable = TRUE;
         // rasterizerDesc.FrontCounterClockwise = TRUE; counter-clockwise triangle drawing
         hr = device->CreateRasterizerState(&rasterizerDesc, rasterizerState.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create rasterizer state.");
+
+        rasterizerDesc.CullMode = D3D11_CULL_NONE;
+        hr = device->CreateRasterizerState(&rasterizerDesc, rasterizerStateCullFront.GetAddressOf());
         COM_ERROR_IF_FAILED(hr, "Failed to create rasterizer state.");
 
         //Create sampler description for sampler state
@@ -662,7 +661,8 @@ bool Graphics::InitializeScene() {
         geometry.AddStatic(RenderMode::NonInstanced, groundKey, WT);
 
 
-        filePath = "../Data/Objects/square/square.obj";
+        filePath = "../Data/Objects/square/Grass_Block.obj";
+        // Data/Objects/christmas/Christmas_Ball_Sketchfab.fbx
 
         if (!square_red.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
@@ -671,26 +671,57 @@ bool Graphics::InitializeScene() {
 
         square_red.GetModelNotConst().SetSolidDiffuseColor(Color(150, 15, 100));
 
-        square_red_key = geometry.RegisterModel(square_red.GetModel())[0];
+        square_red.SetPosition(0.0f, 5.0f, 7.0f);
+
+        square_red_key = geometry.RegisterModel(square_red.GetModel());
+
+        filePath = "../Data/Objects/christmas/source/Christmas_Ball_Sketchfab.fbx";
 
         if (!square_green.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
         }
 
-        square_green.GetModelNotConst().SetSolidDiffuseColor(Color(100, 190, 20));
+        // square_green.GetModelNotConst().SetSolidDiffuseColor(Color(100, 190, 20));
 
-        square_green_key = geometry.RegisterModel(square_green.GetModel())[0];
+        // square_green.SetPosition(0.0f, 5.0f, 10.0f);
 
+        square_green_key = geometry.RegisterModel(square_green.GetModel());
+        //
+        //
+        // if (!square_blue.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+        //     ErrorLogger::Log("Model loading failed!");
+        //     return false;
+        // }
+        //
+        // square_blue.GetModelNotConst().SetSolidDiffuseColor(Color(0, 0, 255));
+        //
+        // square_blue_key = geometry.RegisterModel(square_blue.GetModel())[0];
 
-        if (!square_blue.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
-            ErrorLogger::Log("Model loading failed!");
-            return false;
+        DirectX::XMFLOAT4X4 squareWorld{};
+        DirectX::XMStoreFloat4x4(&squareWorld,
+        DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 5.5f, 1.0f)));
+
+        for (auto &k : square_red_key) {
+            if (k.material->opacity < 1.0f)
+                geometry.AddTransparent(k, squareWorld);
+            else
+                geometry.AddStatic(RenderMode::NonInstanced, k, squareWorld);
         }
 
-        square_blue.GetModelNotConst().SetSolidDiffuseColor(Color(0, 0, 255));
-
-        square_blue_key = geometry.RegisterModel(square_blue.GetModel())[0];
+        // DirectX::XMStoreFloat4x4(&squareWorld,
+        // DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, 5.5f, 10.0f)));
+        //
+        // for (auto &k : square_green_key) {
+        //     if (k.material->opacity < 1.0f)
+        //         geometry.AddTransparent(k, squareWorld);
+        //     else
+        //         geometry.AddStatic(RenderMode::NonInstanced, k, squareWorld);
+        // }
+        square_green.SetPosition(0.0f, 5.0f, 7.0f);
+        square_green.SetScale(0.3f, 0.3f, 0.3f);
+        geometry.submitGridStatic(RenderMode::NonInstanced, square_green, square_green_key, 1, 1, 0.0f,
+                                  0.0f);
 
 
         return true;

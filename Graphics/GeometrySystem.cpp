@@ -256,5 +256,5 @@ void GeometrySystem::RenderTransparent(const XMFLOAT3& cameraPos, Program& progr
         deviceContext->DrawIndexed(key.mesh->indexCount, 0, 0);
     }
 
-    transparentNonInstanced.clear();
+    // transparentNonInstanced.clear();
 }
