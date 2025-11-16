@@ -51,7 +51,7 @@ void DirectionalLight::CalcViewProj() {
 
 
 
-    projectionMatrix = DX::XMMatrixOrthographicLH(500, 500, 0.1f, 500.0f);
+    projectionMatrix = DX::XMMatrixOrthographicLH(200, 200, 0.1f, 500.0f);
 
 
     viewMatrix = lightView;

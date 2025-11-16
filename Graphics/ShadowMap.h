@@ -27,7 +27,6 @@ public:
 
     const D3D11_VIEWPORT &GetViewport() const { return shadowViewport; }
 
-    // Expose the CB if you bind it directly
     ConstantBuffer<CB_VS_vertexshader> &LightVPCB() { return lightVP_CB; }
 
     UINT GetSize() const { return shadowSize; }

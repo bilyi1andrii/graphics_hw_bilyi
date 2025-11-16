@@ -78,16 +78,17 @@ void Graphics::RenderMain(RenderMode mode) {
     constantBuffer.ApplyChanges();
     deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 
-    // ----------- OPAQUE PASS (depth write ON, no blending) ------------
+    // Opaque
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
     deviceContext->OMSetBlendState(nullptr, NULL, 0xFFFFFFFF);
 
     geometry.Render(RenderMode::NonInstanced, program_not_inst);
-    // ----------- EMISSIVE PASS (still opaque-style for now) -----------
+
+    // Emissive
     geometry.Render(RenderMode::NonInstanced, program_emissive, true,
                     [](const Material &m) { return m.hasEmissive(); });
 
-    // ----------- TRANSPARENT PASS (Painter's algorithm) ---------------
+    // Transparent
     deviceContext->OMSetDepthStencilState(depthStencilStateNoWrite.Get(), 0);
     deviceContext->OMSetBlendState(alphaBlendState.Get(), NULL, 0xFFFFFFFF);
 
@@ -328,7 +329,7 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         }
 
         D3D11_SAMPLER_DESC csd = {};
-        csd.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT; // or *_POINT for crisper results
+        csd.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_MIP_LINEAR;
         csd.AddressU = csd.AddressV = csd.AddressW = D3D11_TEXTURE_ADDRESS_BORDER;
         csd.ComparisonFunc = D3D11_COMPARISON_LESS_EQUAL;
         csd.BorderColor[0] = csd.BorderColor[1] = csd.BorderColor[2] = csd.BorderColor[3] = 1.0f;

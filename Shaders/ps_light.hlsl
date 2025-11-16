@@ -85,7 +85,7 @@ Texture2D objTexture : register(t0);
 SamplerState objSamplerState : register(s0);
 
 Texture2D ShadowMap : register(t1);
-SamplerState ShadowPointSmp : register(s1);
+SamplerState shadowSamplerState : register(s1);
 
 SamplerComparisonState ShadowCmpSmp : register(s2);
 
@@ -145,14 +145,9 @@ float3 CalcSpot(SpotLight L, float3 N, float3 WP, float3 VD)
 }
 
 
-float ShadowBias(float3 N, float3 lightDir)
-{
-    return DepthBias;
-}
-
 float ShadowCompareRaw(float2 uv, float refDepth)
 {
-    float mapDepth = ShadowMap.SampleLevel(ShadowPointSmp, uv, 0.0f);
+    float mapDepth = ShadowMap.SampleLevel(shadowSamplerState, uv, 0.0f);
     return (refDepth <= mapDepth) ? 1.0f : 0.0f;
 }
 
@@ -203,7 +198,7 @@ float ShadowDirectional(float3 worldPos, float3 N)
     }
 
     float3 l = normalize(dirDirection);
-    float cmpDepth = lightNDC.z - ShadowBias(N, l);
+    float cmpDepth = lightNDC.z - DepthBias;
 
     if (ShadowMode == SHADOW_BASIC)
     {
@@ -215,11 +210,11 @@ float ShadowDirectional(float3 worldPos, float3 N)
     }
     else if (ShadowMode == SHADOW_PCF_SW)
     {
-        return PCF_SW_Box(uv, cmpDepth, /*radiusPx=*/1);
+        return PCF_SW_Box(uv, cmpDepth, 1);
     }
     else // SHADOW_PCF_HW
     {
-        return PCF_HW_Box(uv, cmpDepth, /*radiusPx=*/1);
+        return PCF_HW_Box(uv, cmpDepth, 1);
     }
 
 
