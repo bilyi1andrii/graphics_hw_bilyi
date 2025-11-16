@@ -660,7 +660,7 @@ bool Graphics::InitializeScene() {
         square_red.SetPosition(0.0f, 5.0f, 7.0f);
 
         square_red_key = geometry.RegisterModel(square_red.GetModel());
-        // geometry.submitSingle(square_red_key, square_red);
+        geometry.submitSingle(square_red_key, square_red);
 
         if (!square_green.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
@@ -671,7 +671,7 @@ bool Graphics::InitializeScene() {
         square_green_key = geometry.RegisterModel(square_green.GetModel());
 
         square_green.SetPosition(0.0f, 5.0f, 7.3f);
-        // geometry.submitSingle(square_green_key, square_green);
+        geometry.submitSingle(square_green_key, square_green);
 
         if (!square_blue.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
@@ -683,8 +683,6 @@ bool Graphics::InitializeScene() {
 
         square_blue.SetPosition(0.0f, 5.0f, 7.5f);
         geometry.submitSingle(square_blue_key, square_blue);
-        geometry.submitSingle(square_green_key, square_green);
-        geometry.submitSingle(square_red_key, square_red);
 
 
         return true;

@@ -188,8 +188,6 @@ static float distSq(const DX::XMFLOAT3 &a, const DX::XMFLOAT3 &b) {
 }
 
 
-
-
 void GeometrySystem::AddTransparent(const BatchKey &key,
                                     const DX::XMFLOAT4X4 &world) {
     TransparentItem t{};
@@ -246,15 +244,6 @@ void GeometrySystem::RenderTransparent(const DX::XMFLOAT3 &cameraPos, Program &p
             deviceContext->PSSetShaderResources(0, 1, &nullSRV);
         }
 
-        // you may want alpha in the material later, but for now we reuse emissive CB if needed
-        if (key.material->emissiveStrength > 0.0f) {
-            materialCB.data.emissiveColor = key.material->emissiveColor;
-            materialCB.data.emissiveStrength = key.material->emissiveStrength;
-            // materialCB.ApplyChanges();
-            // deviceContext->PSSetConstantBuffers(5, 1, materialCB.GetAddressOf());
-        }
-
-        // set per-object world matrix
         objectCB.data.world = t.instance.world;
         objectCB.ApplyChanges();
         deviceContext->VSSetConstantBuffers(1, 1, objectCB.GetAddressOf());
@@ -267,6 +256,5 @@ void GeometrySystem::RenderTransparent(const DX::XMFLOAT3 &cameraPos, Program &p
         deviceContext->DrawIndexed(key.mesh->indexCount, 0, 0);
     }
 
-    // transparentNonInstanced.clear();
 }
 
