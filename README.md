@@ -33,7 +33,7 @@ Reference: https://www.youtube.com/watch?v=aiENt0DSg8g&list=PLcacUGyBsOIBlGyQQWz
 
 ### Results
 In the below section you can take a look at different shadow modes.
-
+By the way, the model of a girlie has some fake shadows, so don't mind them
 
 
 No PCF, No Comparison sampler:
