@@ -220,9 +220,9 @@ void GeometrySystem::RenderTransparent(const DX::XMFLOAT3 &cameraPos, Program &p
     std::sort(transparentNonInstanced.begin(), transparentNonInstanced.end(),
               [&](const TransparentItem &a, const TransparentItem &b) {
                   DX::XMFLOAT4X4 worldA = a.instance.world;
-                  DX::XMFLOAT3 translationA(worldA._41, worldA._42, worldA._43);
+                  DX::XMFLOAT3 translationA(worldA._14, worldA._24, worldA._34);
                   DX::XMFLOAT4X4 worldB = b.instance.world;
-                  DX::XMFLOAT3 translationB(worldB._41, worldB._42, worldB._43);
+                  DX::XMFLOAT3 translationB(worldB._14, worldB._24, worldB._34);
                   return distSq(translationA, cameraPos) > distSq(translationB, cameraPos);
               });
 

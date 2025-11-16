@@ -20,7 +20,7 @@ public:
     const DX::XMMATRIX &GetProjectionMatrix() const;
     DX::XMMATRIX GetViewProjectionMatrix() const;
 
-    void FitToCameraFrustrum(const DX::XMMATRIX& camView, const DX::XMMATRIX& camProjection);
+    void CalcViewProj();
 
 
 

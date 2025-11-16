@@ -82,7 +82,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11BlendState> alphaBlendState;
 
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState;
-    Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerStateCullFront;
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerStateCullNone;
 
     Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerState;
     Microsoft::WRL::ComPtr<ID3D11SamplerState> shadowCmpSmp;
@@ -104,9 +104,8 @@ private:
     GameObject square_red;
     std::vector<BatchKey> square_red_key;
 
-
     GameObject square_blue;
-    BatchKey square_blue_key;
+    std::vector<BatchKey> square_blue_key;
 
     GameObject square_green;
     std::vector<BatchKey> square_green_key;

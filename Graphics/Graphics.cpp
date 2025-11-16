@@ -91,7 +91,7 @@ void Graphics::RenderMain(RenderMode mode) {
     deviceContext->OMSetDepthStencilState(depthStencilStateNoWrite.Get(), 0);
     deviceContext->OMSetBlendState(alphaBlendState.Get(), NULL, 0xFFFFFFFF);
 
-    // deviceContext->RSSetState(rasterizerStateCullFront.Get());
+    deviceContext->RSSetState(rasterizerStateCullNone.Get());
 
     geometry.RenderTransparent(camera.GetPositionFloat3(), program_not_inst);
 
@@ -100,7 +100,7 @@ void Graphics::RenderMain(RenderMode mode) {
 
 void Graphics::RenderShadow() {
     DirectionalLight &dirLight = lights.directional;
-    dirLight.FitToCameraFrustrum(camera.GetViewMatrix(), camera.GetProjectionMatrix());
+    dirLight.CalcViewProj();
 
     const auto LightVP = dirLight.GetViewProjectionMatrix();
 
@@ -294,7 +294,7 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         COM_ERROR_IF_FAILED(hr, "Failed to create rasterizer state.");
 
         rasterizerDesc.CullMode = D3D11_CULL_NONE;
-        hr = device->CreateRasterizerState(&rasterizerDesc, rasterizerStateCullFront.GetAddressOf());
+        hr = device->CreateRasterizerState(&rasterizerDesc, rasterizerStateCullNone.GetAddressOf());
         COM_ERROR_IF_FAILED(hr, "Failed to create rasterizer state.");
 
         //Create sampler description for sampler state
@@ -648,31 +648,43 @@ bool Graphics::InitializeScene() {
         geometry.AddStatic(RenderMode::NonInstanced, groundKey, WT);
 
 
-        filePath = "../Data/Objects/square/Grass_Block.obj";
+        filePath = "../Data/Objects/square/square.obj";
 
         if (!square_red.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
         }
 
-        square_red.GetModelNotConst().SetSolidDiffuseColor(Color(150, 15, 100));
+        square_red.GetModelNotConst().SetSolidDiffuseColor(Color(255, 0, 0));
 
         square_red.SetPosition(0.0f, 5.0f, 7.0f);
 
         square_red_key = geometry.RegisterModel(square_red.GetModel());
-
-        filePath = "../Data/Objects/christmas/source/Christmas_Ball_Sketchfab.fbx";
+        // geometry.submitSingle(square_red_key, square_red);
 
         if (!square_green.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
         }
+        square_green.GetModelNotConst().SetSolidDiffuseColor(Color(0, 255, 0));
 
         square_green_key = geometry.RegisterModel(square_green.GetModel());
 
-        square_green.SetPosition(0.0f, 5.0f, 7.0f);
-        square_green.SetScale(0.05f, 0.05f, 0.05f);
+        square_green.SetPosition(0.0f, 5.0f, 7.3f);
+        // geometry.submitSingle(square_green_key, square_green);
+
+        if (!square_blue.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+        square_blue.GetModelNotConst().SetSolidDiffuseColor(Color(0, 0, 255));
+
+        square_blue_key = geometry.RegisterModel(square_blue.GetModel());
+
+        square_blue.SetPosition(0.0f, 5.0f, 7.5f);
+        geometry.submitSingle(square_blue_key, square_blue);
         geometry.submitSingle(square_green_key, square_green);
+        geometry.submitSingle(square_red_key, square_red);
 
 
         return true;
