@@ -16,6 +16,7 @@
 #include "ImGui/imgui.h"
 #include "ImGui/imgui_impl_win32.h"
 #include "ImGui/imgui_impl_dx11.h"
+#include "SkyBox.h"
 
 struct UiState {
     float lightStrength = 1.0f;
@@ -42,6 +43,9 @@ public:
     GameObject cube;
     GameObject amogus;
     GameObject girlie;
+    GameObject argenti;
+    GameObject bocchi;
+    GameObject maomao;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -51,6 +55,7 @@ private:
     void RenderFPS();
     void RenderMain(RenderMode mode);
     void RenderShadow();
+    void RenderSkybox();
 
 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
@@ -98,6 +103,10 @@ private:
     std::vector<BatchKey> sphereKeysGreen;
     std::vector<BatchKey> spotLightKeys;
 
+    std::vector<BatchKey> argentiKeys;
+    std::vector<BatchKey> bocchiKeys;
+    std::vector<BatchKey> maomaoKeys;
+
     BatchKey groundKey{};
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
 
@@ -120,6 +129,12 @@ private:
 
     ShadowMap shadowMap;
     D3D11_VIEWPORT mainViewPort{};
+
+    SkyBox skybox;
+    VertexShader skyVS;
+    PixelShader skyPS;
+    Program program_sky;
+
 };
 
 

@@ -13,7 +13,6 @@
 #include "InstanceBuffer.h"
 
 
-
 struct Program {
     ID3D11VertexShader *vs = nullptr;
     ID3D11PixelShader *ps = nullptr;
@@ -44,7 +43,7 @@ struct Material {
     bool hasEmissive() const { return emissiveStrength > 0.0f; }
 };
 
-using MaterialPred = std::function<bool(const Material&)>;
+using MaterialPred = std::function<bool(const Material &)>;
 
 struct MeshGpu {
     Microsoft::WRL::ComPtr<ID3D11Buffer> vb;
@@ -116,17 +115,16 @@ public:
 
     void Render(RenderMode mode, Program &program, bool clearBuckets = true, MaterialPred pred = nullptr);
 
-    void AddTransparent(const BatchKey& key,
-                        const DirectX::XMFLOAT4X4& world);
+    void AddTransparent(const BatchKey &key,
+                        const DirectX::XMFLOAT4X4 &world);
 
-    void submitSingle(const std::vector<BatchKey> &keys, const GameObject & go);
+    void submitSingle(const std::vector<BatchKey> &keys, const GameObject &go);
 
-    void RenderTransparent(const DirectX::XMFLOAT3& cameraPos, Program& program);
+    void RenderTransparent(const DirectX::XMFLOAT3 &cameraPos, Program &program);
 
-    BatchKey RegisterCPU(
-        ID3D11Device *device,
-        const MeshCPU &mesh,
-        ID3D11ShaderResourceView *albedoSRV);
+    BatchKey RegisterCPU(ID3D11Device *in_device,
+                         const MeshCPU &meshCPU,
+                         ID3D11ShaderResourceView *albedoSRV);
 
     ConstantBuffer<ObjectCB> objectCB;
     ConstantBuffer<CB_PS_Material> materialCB;

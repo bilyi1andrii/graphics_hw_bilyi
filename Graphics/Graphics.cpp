@@ -43,6 +43,36 @@ void Graphics::RenderFPS() {
     spriteBatch->End();
 }
 
+void Graphics::RenderSkybox() {
+    {
+        program_sky.Bind(deviceContext.Get());
+        deviceContext->OMSetDepthStencilState(depthStencilStateNoWrite.Get(), 0);
+        deviceContext->RSSetState(rasterizerStateCullNone.Get());
+
+        auto view = camera.GetViewMatrix();
+        view.r[3] = DirectX::XMVectorSet(0.f, 0.f, 0.f, 1.f);
+        auto proj = camera.GetProjectionMatrix();
+        auto viewProj = view * proj;
+
+        constantBuffer.data.mat = DirectX::XMMatrixTranspose(viewProj);
+        constantBuffer.ApplyChanges();
+        deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
+
+        deviceContext->PSSetShaderResources(0, 1, skybox.cubeSRV.GetAddressOf());
+
+        ID3D11SamplerState *s0 = samplerState.Get();
+        deviceContext->PSSetSamplers(0, 1, &s0);
+
+        UINT stride = sizeof(SkyVertex);
+        UINT offset = 0;
+        deviceContext->IASetVertexBuffers(0, 1, skybox.vb.GetAddressOf(), &stride, &offset);
+        deviceContext->IASetIndexBuffer(skybox.ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+        deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+        deviceContext->DrawIndexed(36, 0, 0);
+    }
+}
+
 
 void Graphics::RenderMain(RenderMode mode) {
     auto &lightCB = shadowMap.LightVPCB().data.mat;
@@ -59,11 +89,6 @@ void Graphics::RenderMain(RenderMode mode) {
     FrameCB.ApplyChanges();
 
     deviceContext->PSSetConstantBuffers(0, 1, FrameCB.GetAddressOf());
-
-
-    float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
-    deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
-    deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
     deviceContext->RSSetState(rasterizerState.Get());
 
@@ -95,7 +120,6 @@ void Graphics::RenderMain(RenderMode mode) {
     deviceContext->RSSetState(rasterizerStateCullNone.Get());
 
     geometry.RenderTransparent(camera.GetPositionFloat3(), program_not_inst);
-
 }
 
 
@@ -145,6 +169,12 @@ void Graphics::RenderFrame(RenderMode mode) {
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
 
+
+    float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
+    deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
+    deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+
+    RenderSkybox();
     RenderShadow();
     RenderMain(mode);
 
@@ -447,6 +477,26 @@ bool Graphics::InitializeShaders() {
     program_shadow.il = vs_shadow_not_inst.GetInputLayout();
     program_shadow.vs = vs_shadow_not_inst.GetShader();
 
+    // Skybox
+    D3D11_INPUT_ELEMENT_DESC skyLayout[] = {
+        {
+            "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT,
+            0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0
+        }
+    };
+
+    numElements = ARRAYSIZE(skyLayout);
+
+    if (!skyVS.Initialize(device, L"../shaders_bin/vs_sky.cso", skyLayout, numElements))
+        return false;
+
+    if (!skyPS.Initialize(device, L"../shaders_bin/ps_sky.cso"))
+        return false;
+
+    program_sky.vs = skyVS.GetShader();
+    program_sky.ps = skyPS.GetShader();
+    program_sky.il = skyVS.GetInputLayout();
+
 
     return true;
 }
@@ -473,8 +523,8 @@ bool Graphics::InitializeScene() {
 
         d.enabled = true;
         d.color = {1.0f, 0.97f, 0.90f};
-        d.strength = 0.3f;
-        d.direction = {0.5f, -1.0f, 1.0f};
+        d.strength = 0.4f;
+        d.direction = {-0.5f, -1.0f, 1.0f};
 
         lights.directional = d;
 
@@ -684,6 +734,60 @@ bool Graphics::InitializeScene() {
 
         square_blue.SetPosition(0.0f, 5.0f, 7.5f);
         geometry.submitSingle(square_blue_key, square_blue);
+
+
+        std::wstring skyFiles[6] = {
+            L"../Data/skybox/autumn/px.png", // +X
+            L"../Data/skybox/autumn/nx.png", // -X
+            L"../Data/skybox/autumn/py.png", // +Y
+            L"../Data/skybox/autumn/ny.png", // -Y
+            L"../Data/skybox/autumn/pz.png", // +Z
+            L"../Data/skybox/autumn/nz.png" // -Z
+        };
+
+        if (!skybox.Initialize(device.Get(), deviceContext.Get(), skyFiles)) {
+            ErrorLogger::Log("Failed to initialize skybox.");
+            return false;
+        }
+
+        filePath = "../Data/Objects/argenti/untitledV5.fbx";
+        if (!argenti.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        argentiKeys = geometry.RegisterModel(argenti.GetModel());
+
+        argenti.SetPosition(0.0f, 0.0f, 10.0f);
+        argenti.SetScale(1.5f, 1.5f, 1.5f);
+        geometry.submitSingle(argentiKeys, argenti);
+
+        filePath = "../Data/Objects/bocchi/02.fbx";
+        if (!bocchi.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        bocchiKeys = geometry.RegisterModel(bocchi.GetModel());
+
+        bocchi.SetPosition(4.0f, 0.0f, 10.0f);
+        // bocchi.SetScale(1.5f, 1.5f, 1.5f);
+        // geometry.submitSingle(bocchiKeys, bocchi);
+
+        filePath = "../Data/Objects/maomao/MaoMao_SketchFab_001.fbx";
+        if (!maomao.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        maomaoKeys = geometry.RegisterModel(maomao.GetModel());
+
+        maomao.SetPosition(4.0f, 0.0f, 10.0f);
+        // // maomao.SetScale(1.5f, 1.5f, 1.5f);
+        // geometry.submitSingle(maomaoKeys, maomao);
+
+
+
 
 
         return true;
