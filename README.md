@@ -1,7 +1,7 @@
 ## Author: Andrii Bilyi
 
 **API: DirectX11** <br>
-**Late days used: 2**
+**Late days used: 3**
 
 ### Compilation
 - Choose your favourite IDE (CLion preferably)
@@ -54,3 +54,8 @@ Blending: <br>
 ![](Data/Img/blend_1.png)
 
 ![](Data/Img/blend_2.png)
+
+
+## Additional Tasks
+- Add Skybox (new class `SkyBox`, separate render call in `Graphics`)
+  ![](Data/Img/skybox.png)
