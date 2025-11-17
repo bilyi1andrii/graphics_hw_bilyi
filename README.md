@@ -29,7 +29,7 @@ Reference: https://www.youtube.com/watch?v=aiENt0DSg8g&list=PLcacUGyBsOIBlGyQQWz
 - Now `Model` extracts not only the positions, normals and uvs, but also an opacity parameter, which is later stored in the Material struct
 - Now `Graphics` class has 4 different passes: shadow, opaque, emissive and transparent. Also, the engine supports ImGui, which was defined through a tutorial.
 - `ps_light` shader now calculates shadows for a directional lighting. It stores two additional samplers (Non-comparison and comparison) and shadow map texture. The calculations for shadow were the following: transform object's world coordinates into light's clipspace (normalize as well). If coordinates are outside the shadow map's frustum clip it to 1.0f (lit). Then depending on the ShadowMode variable different calculation methods will be chosen (mentioned in the task)
-
+- `SkyBox` - autumn vibes
 
 ### Results
 In the below section you can take a look at different shadow modes.
