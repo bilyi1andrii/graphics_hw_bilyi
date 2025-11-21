@@ -136,8 +136,28 @@ void Graphics::RenderShadow() {
     geometry.Render(RenderMode::NonInstanced, program_shadow, false);
     geometry.Render(RenderMode::Instanced, program_shadow_inst, false);
 
-    shadowMap.End(renderTargetView.Get(), depthStencilView.Get(), mainViewPort);
+    shadowMap.End(hdrRTV.Get(), depthStencilView.Get(), mainViewPort);
 }
+
+void Graphics::ToneMapToBackBuffer() {
+    deviceContext->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), nullptr);
+
+    deviceContext->RSSetViewports(1, &mainViewPort);
+
+    program_tonemap.Bind(deviceContext.Get());
+
+    deviceContext->PSSetShaderResources(0, 1, hdrSRV.GetAddressOf());
+
+    deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+
+    deviceContext->IASetInputLayout(nullptr);
+    deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    deviceContext->Draw(3, 0);
+
+    ID3D11ShaderResourceView* nullSRV[1] = { nullptr };
+    deviceContext->PSSetShaderResources(0, 1, nullSRV);
+}
+
 
 
 void Graphics::RenderFrame(RenderMode mode) {
@@ -173,12 +193,18 @@ void Graphics::RenderFrame(RenderMode mode) {
 
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
-    deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
+    deviceContext->ClearRenderTargetView(hdrRTV.Get(), bgcolor);
     deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
-    RenderSkybox();
+    deviceContext->OMSetRenderTargets(1, hdrRTV.GetAddressOf(), depthStencilView.Get());
+
     RenderShadow();
+
+    RenderSkybox();
     RenderMain(mode);
+
+    deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
+    ToneMapToBackBuffer();
 
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
@@ -242,6 +268,27 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         hr = swapchain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void **>(backBuffer.GetAddressOf()));
         COM_ERROR_IF_FAILED(hr, "GetBuffer Failed.");
 
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> hdrTexture;
+
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = windowWidth;
+        desc.Height = windowHeight;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        desc.SampleDesc.Count = 1;
+        desc.SampleDesc.Quality = 0;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        desc.CPUAccessFlags = 0;
+        desc.MiscFlags = 0;
+
+        device->CreateTexture2D(&desc, nullptr, &hdrTexture);
+
+        device->CreateRenderTargetView(hdrTexture.Get(), nullptr, &hdrRTV);
+        device->CreateShaderResourceView(hdrTexture.Get(), nullptr, &hdrSRV);
+
+
         hr = device->CreateRenderTargetView(backBuffer.Get(), NULL, renderTargetView.GetAddressOf());
         COM_ERROR_IF_FAILED(hr, "Failed to create render target view.");
 
@@ -265,7 +312,8 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         hr = device->CreateDepthStencilView(depthStencilBuffer.Get(), NULL, depthStencilView.GetAddressOf());
         COM_ERROR_IF_FAILED(hr, "Failed to create depth stencil view.");
 
-        deviceContext->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), depthStencilView.Get());
+        // deviceContext->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), depthStencilView.Get());
+        // deviceContext->OMSetRenderTargets(1, hdrRTV.GetAddressOf(), depthStencilView.Get());
 
         //Create depth stencil state
         D3D11_DEPTH_STENCIL_DESC depthstencildesc = {};
@@ -532,6 +580,16 @@ bool Graphics::InitializeShaders() {
     program_shadow_inst.vs = vs_shadow_inst.GetShader();
     program_shadow_inst.il = vs_shadow_inst.GetInputLayout();
     program_shadow_inst.ps = nullptr;
+
+    if (!vs_tonemap.Initialize(device, L"../shaders_bin/vs_tonemap.cso", nullptr, 0))
+        return false;
+
+    if (!pixelshader_tonemap.Initialize(device, L"../shaders_bin/ps_tonemap.cso"))
+        return false;
+
+    program_tonemap.ps = pixelshader_tonemap.GetShader();
+    program_tonemap.vs = vs_tonemap.GetShader();
+    program_tonemap.il = nullptr;
 
 
     return true;
@@ -821,6 +879,19 @@ bool Graphics::InitializeScene() {
         maomao.SetPosition(4.0f, 0.0f, 10.0f);
         maomao.SetScale(1.5f, 1.5f, 1.5f);
         geometry.submitSingle(maomaoKeys, maomao);
+
+
+        filePath = "../Data/Objects/christmas/christmas.obj";
+        if (!christmasSphere.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        christmasSphereKeys = geometry.RegisterModel(christmasSphere.GetModel());
+
+        christmasSphere.SetPosition(10.0f, 0.0f, 10.0f);
+        geometry.submitSingle(christmasSphereKeys, christmasSphere);
+
 
 
 

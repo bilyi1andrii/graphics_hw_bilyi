@@ -36,7 +36,7 @@ void Model::Draw(const DX::XMMATRIX &worldMatrix, const DX::XMMATRIX &viewProjec
 const std::vector<Mesh> &Model::Meshes() const { return meshes; }
 
 void Model::SetSolidDiffuseColor(Color c) {
-    for (auto & m: meshes) {
+    for (auto &m: meshes) {
         m.SetSingleDiffuseTexture(Texture(device, c, aiTextureType_DIFFUSE));
     }
 }
@@ -59,7 +59,8 @@ bool Model::LoadModel(const std::string &filePath) {
 }
 
 void Model::ProcessNode(aiNode *node, const aiScene *scene, const DX::XMMATRIX &parentTransformMatrix) {
-    DX::XMMATRIX nodeTransformMatrix = DX::XMMatrixTranspose(DX::XMMATRIX(&node->mTransformation.a1)) * parentTransformMatrix;
+    DX::XMMATRIX nodeTransformMatrix = DX::XMMatrixTranspose(DX::XMMATRIX(&node->mTransformation.a1)) *
+                                       parentTransformMatrix;
 
     for (UINT i = 0; i < node->mNumMeshes; i++) {
         aiMesh *mesh = scene->mMeshes[node->mMeshes[i]];
@@ -162,7 +163,7 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
                     materialTextures.emplace_back(device, Colors::UnloadedTextureColor, in_textureType);
                     return materialTextures;
                 }
-                materialTextures.emplace_back(device,
+                materialTextures.emplace_back(device, deviceContext,
                                               Color(aiColor.r * 255, aiColor.g * 255, aiColor.b * 255),
                                               in_textureType);
                 return materialTextures;
@@ -176,25 +177,30 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
             switch (storetype) {
                 case TextureStorageType::EmbeddedIndexCompressed: {
                     int index = GetTextureIndex(&path);
-                    Texture embeddedIndexedTexture(device,
-                                                   reinterpret_cast<uint8_t *>(pScene->mTextures[index]->pcData),
-                                                   pScene->mTextures[index]->mWidth,
-                                                   in_textureType);
+                    Texture embeddedIndexedTexture(
+                        device, deviceContext,
+                        reinterpret_cast<uint8_t *>(pScene->mTextures[index]->pcData),
+                        pScene->mTextures[index]->mWidth,
+                        in_textureType
+                    );
                     materialTextures.push_back(embeddedIndexedTexture);
                     break;
                 }
                 case TextureStorageType::EmbeddedCompressed: {
                     const aiTexture *pTexture = pScene->GetEmbeddedTexture(path.C_Str());
-                    Texture embeddedTexture(device,
-                                            reinterpret_cast<uint8_t *>(pTexture->pcData),
-                                            pTexture->mWidth,
-                                            in_textureType);
+                    Texture embeddedTexture(
+                        device, deviceContext,
+                        reinterpret_cast<uint8_t *>(pTexture->pcData),
+                        pTexture->mWidth,
+                        in_textureType
+                    );
                     materialTextures.push_back(embeddedTexture);
                     break;
                 }
                 case TextureStorageType::Disk: {
                     std::string filename = directory + '/' + path.C_Str();
-                    Texture diskTexture(device, filename, in_textureType);
+                    Texture diskTexture(device, deviceContext, filename, in_textureType);
+
                     materialTextures.push_back(diskTexture);
                     break;
                 }
@@ -203,7 +209,7 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
         }
     }
     if (materialTextures.empty()) {
-        materialTextures.emplace_back(device, Colors::UnhandledTextureColor,
+        materialTextures.emplace_back(device, deviceContext, Colors::UnhandledTextureColor,
                                       aiTextureType::aiTextureType_DIFFUSE);
     }
     return materialTextures;

@@ -46,6 +46,7 @@ public:
     GameObject argenti;
     GameObject miside;
     GameObject maomao;
+    GameObject christmasSphere;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -56,6 +57,7 @@ private:
     void RenderMain(RenderMode mode);
     void RenderShadow();
     void RenderSkybox();
+    void ToneMapToBackBuffer();
 
 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
@@ -67,16 +69,19 @@ private:
     VertexShader vertexshader_not_inst;
     VertexShader vs_shadow_not_inst;
     VertexShader vs_shadow_inst;
+    VertexShader vs_tonemap;
 
     PixelShader pixelshader_light;
     PixelShader pixelshader_nolight;
     PixelShader pixelshader_emissive;
+    PixelShader pixelshader_tonemap;
 
     Program program_inst;
     Program program_not_inst;
     Program program_emissive;
     Program program_shadow;
     Program program_shadow_inst;
+    Program program_tonemap;
 
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
     ConstantBuffer<CB_PS_Shadow> shadowSettingsBuffer;
@@ -108,6 +113,7 @@ private:
     std::vector<BatchKey> argentiKeys;
     std::vector<BatchKey> misideKeys;
     std::vector<BatchKey> maomaoKeys;
+    std::vector<BatchKey> christmasSphereKeys;
 
     BatchKey groundKey{};
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
@@ -136,6 +142,9 @@ private:
     VertexShader skyVS;
     PixelShader skyPS;
     Program program_sky;
+
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> hdrSRV;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> hdrRTV;
 
 };
 
