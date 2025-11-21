@@ -14,18 +14,13 @@ class VertexBuffer {
 public:
     VertexBuffer() = default;
 
-    VertexBuffer(const VertexBuffer<T> &rhs) {
+    VertexBuffer(const VertexBuffer &rhs) {
         buffer = rhs.buffer;
         vertexCount = rhs.vertexCount;
         stride = rhs.stride;
     }
 
-    VertexBuffer<T> &operator=(const VertexBuffer<T> &a) {
-        buffer = a.buffer;
-        vertexCount = a.vertexCount;
-        stride = a.stride;
-        return *this;
-    }
+    VertexBuffer &operator=(const VertexBuffer &a) = default;
 
     [[nodiscard]] ID3D11Buffer *Get() const {
         return buffer.Get();
@@ -54,7 +49,7 @@ public:
         vertexCount = in_vertexCount;
 
         D3D11_BUFFER_DESC vertexBufferDesc;
-        ZeroMemory(&vertexBufferDesc, sizeof(vertexBufferDesc));
+        std::memset(&vertexBufferDesc, 0, sizeof(vertexBufferDesc));
 
         vertexBufferDesc.Usage = D3D11_USAGE_DEFAULT;
         vertexBufferDesc.ByteWidth = stride * vertexCount;
@@ -63,7 +58,7 @@ public:
         vertexBufferDesc.MiscFlags = 0;
 
         D3D11_SUBRESOURCE_DATA vertexBufferData;
-        ZeroMemory(&vertexBufferData, sizeof(vertexBufferData));
+        std::memset(&vertexBufferData,0, sizeof(vertexBufferData));
         vertexBufferData.pSysMem = data;
 
         HRESULT hr = device->CreateBuffer(&vertexBufferDesc, &vertexBufferData, buffer.GetAddressOf());

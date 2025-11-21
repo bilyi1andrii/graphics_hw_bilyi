@@ -2,9 +2,10 @@
 
 
 Mesh::Mesh(ID3D11Device *device, ID3D11DeviceContext *in_deviceContext, std::vector<Vertex> &vertices,
-           std::vector<DWORD> &indices, std::vector<Texture> &in_textures) {
+           std::vector<DWORD> &indices, std::vector<Texture> &in_textures, const DX::XMMATRIX &in_transformMatrix) {
     deviceContext = in_deviceContext;
     textures = in_textures;
+    transformMatrix = in_transformMatrix;
 
     HRESULT hr = vertexbuffer.Initialize(device, vertices.data(), vertices.size());
     COM_ERROR_IF_FAILED(hr, "Failed to initialize vertex buffer for mesh.");
@@ -18,7 +19,19 @@ Mesh::Mesh(const Mesh &mesh) {
     indexbuffer = mesh.indexbuffer;
     vertexbuffer = mesh.vertexbuffer;
     textures = mesh.textures;
+    transformMatrix = mesh.transformMatrix;
 }
+
+void Mesh::SetSingleDiffuseTexture(const Texture &texture) {
+    for (auto it = textures.begin(); it != textures.end();) {
+        if (it->GetType() == aiTextureType_DIFFUSE)
+            it = textures.erase(it);
+        else
+            ++it;
+    }
+    textures.push_back(texture);
+}
+
 
 void Mesh::Draw() {
     UINT offset = 0;
@@ -34,4 +47,8 @@ void Mesh::Draw() {
                                       &offset);
     deviceContext->IASetIndexBuffer(indexbuffer.Get(), DXGI_FORMAT::DXGI_FORMAT_R32_UINT, 0);
     deviceContext->DrawIndexed(indexbuffer.IndexCount(), 0, 0);
+}
+
+const DX::XMMATRIX &Mesh::GetTransformMatrix() const {
+    return transformMatrix;
 }

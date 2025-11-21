@@ -106,7 +106,5 @@ void Camera::UpdateViewMatrix() //Updates view matrix and also updates the movem
     //Rebuild view matrix
     viewMatrix = DX::XMMatrixLookAtLH(posVector, camTarget, upDir);
 
-    DX::XMMATRIX vecRotationMatrix = DirectX::XMMatrixRotationRollPitchYaw(0.0f, rot.y, 0.0f);
-    vec_forward = XMVector3TransformCoord(DEFAULT_FORWARD_VECTOR, vecRotationMatrix);
-    vec_right = XMVector3TransformCoord(DEFAULT_RIGHT_VECTOR, vecRotationMatrix);
+    UpdateDirectionVectors();
 }

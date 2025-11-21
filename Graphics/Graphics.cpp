@@ -1,4 +1,6 @@
 #include "Graphics.h"
+#include <filesystem>
+
 
 bool Graphics::Initialize(HWND hwnd, int width, int height) {
     windowWidth = width;
@@ -16,18 +18,18 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
     return true;
 }
 
-struct GroundCBData {
-    DirectX::XMFLOAT2 uvScale;
-    DirectX::XMFLOAT2 _pad;
-};
-
 void Graphics::RenderFrame(RenderMode mode) {
+    cameraPositionBuffer.data.position = camera.GetPositionFloat3();
+    cameraPositionBuffer.ApplyChanges();
+
+    deviceContext->PSSetConstantBuffers(4, 1, cameraPositionBuffer.GetAddressOf());
+
+    lights.uploadAndBind(deviceContext.Get());
+
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
     deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
-
-    deviceContext->IASetPrimitiveTopology(D3D10_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     deviceContext->RSSetState(rasterizerState.Get());
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
     deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
@@ -38,50 +40,11 @@ void Graphics::RenderFrame(RenderMode mode) {
     constantBuffer.ApplyChanges();
     deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 
-    auto submitGridWave = [&](const GameObject &go,
-                              const std::vector<BatchKey> &keys,
-                              int rows, int cols,
-                              float spacingX, float spacingZ,
-                              float waveAmplitude, float waveFrequency,
-                              bool center = true) {
-        using namespace DirectX;
+    geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
 
-        const XMMATRIX base = go.GetWorldMatrix();
-
-        const float cx = center ? (cols - 1) * 0.5f : 0.0f;
-        const float cz = center ? (rows - 1) * 0.5f : 0.0f;
-
-        for (int r = 0; r < rows; ++r) {
-            for (int c = 0; c < cols; ++c) {
-                float x = (c - cx) * spacingX;
-                float z = (r - cz) * spacingZ;
-
-                // Add wave height or other patterns
-                float y = sinf((r * cols + c) * waveFrequency) * waveAmplitude;
-
-                XMMATRIX offset = XMMatrixTranslation(x, y, z);
-                XMMATRIX world = base * offset;
-
-                XMFLOAT4X4 worldT{};
-                XMStoreFloat4x4(&worldT, XMMatrixTranspose(world));
-                for (const auto &k: keys)
-                    geometry.AddInstance(k, worldT);
-            }
-        }
-    };
-    submitGridWave(cube, cubeKeys, 10, 100, 2.5f, 2.6f, 0.5f, 0.4f);
-    submitGridWave(amogus, amogusKeys, 20, 30, 2.5f, 2.6f, 0.5f, 0.4f);
-    submitGridWave(girlie, girlieKeys, 1, 1, 2.5f, 2.6f, 0.5f, 0.4f);
-    if (hasGround) {
-        DirectX::XMFLOAT4X4 WT{};
-        DirectX::XMStoreFloat4x4(&WT,
-                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -1.0f, 0.0f)));
-        geometry.AddInstance(groundKey, WT);
-    }
-    {
-        geometry.RenderAll(mode);
-    }
-    swapchain->Present(1, NULL);
+    geometry.RenderAll();
+    swapchain->Present(0, NULL);
 }
 
 bool Graphics::InitializeDirectX(HWND hwnd) {
@@ -178,8 +141,8 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
 
         viewport.TopLeftX = 0;
         viewport.TopLeftY = 0;
-        viewport.Width = windowWidth;
-        viewport.Height = windowHeight;
+        viewport.Width = static_cast<float>(windowWidth);
+        viewport.Height = static_cast<float>(windowHeight);
         viewport.MinDepth = 0.0f;
         viewport.MaxDepth = 1.0f;
 
@@ -225,6 +188,10 @@ bool Graphics::InitializeShaders() {
             "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
+        {
+            "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
 
 
         {
@@ -248,15 +215,22 @@ bool Graphics::InitializeShaders() {
 
     UINT numElements = ARRAYSIZE(layout);
 
-    if (!vertexshader.Initialize(device, L"../Shaders/shader_vs.cso", layout, numElements))
+    if (!vertexshader_inst.Initialize(device, L"../shaders_bin/vs_instanced.cso", layout, numElements))
         return false;
 
-    if (!pixelshader.Initialize(device, L"../Shaders/shader_ps.cso"))
+    if (!pixelshader_light.Initialize(device, L"../shaders_bin/ps_light.cso"))
         return false;
 
-    program_.vs = vertexshader.GetShader();
-    program_.ps = pixelshader.GetShader();
-    program_.il = vertexshader.GetInputLayout();
+    if (!pixelshader_nolight.Initialize(device, L"../shaders_bin/ps_nolight.cso"))
+        return false;
+
+    if (!pixelshader_emissive.Initialize(device, L"../shaders_bin/ps_emissive.cso"))
+        return false;
+
+
+    program_inst.vs = vertexshader_inst.GetShader();
+    program_inst.ps = pixelshader_light.GetShader();
+    program_inst.il = vertexshader_inst.GetInputLayout();
 
     D3D11_INPUT_ELEMENT_DESC layoutNoInst[] = {
         {
@@ -267,18 +241,28 @@ bool Graphics::InitializeShaders() {
             "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
+        {
+            "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
     };
 
     numElements = ARRAYSIZE(layoutNoInst);
 
-    if (!vertexshader_not_inst.Initialize(device, L"../Shaders/shader_vs_not_instanced.cso", layoutNoInst, numElements))
+    if (!vertexshader_not_inst.Initialize(device, L"../shaders_bin/vs_not_instanced.cso", layoutNoInst,
+                                          numElements)) {
+        ErrorLogger::Log("Failed to initialize vertex shader.");
         return false;
+    }
 
-    programNotInstanced.vs = vertexshader_not_inst.GetShader();
-    programNotInstanced.ps = pixelshader.GetShader();
-    programNotInstanced.il = vertexshader_not_inst.GetInputLayout();
+    program_not_inst.vs = vertexshader_not_inst.GetShader();
+    program_not_inst.ps = pixelshader_light.GetShader();
+    program_not_inst.il = vertexshader_not_inst.GetInputLayout();
 
-    geometry.SetNonInstancedProgram(programNotInstanced);
+    program_emissive.vs = vertexshader_not_inst.GetShader();
+    program_emissive.ps = pixelshader_emissive.GetShader();
+    program_emissive.il = vertexshader_not_inst.GetInputLayout();
+
     return true;
 }
 
@@ -287,37 +271,165 @@ bool Graphics::InitializeScene() {
         HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
 
+        hr = cameraPositionBuffer.Initialize(device.Get(), deviceContext.Get());
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize camera position buffer.");
+
         geometry.Initialize(device.Get(), deviceContext.Get());
 
-        std::string filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
+        hr = lights.InitializeBuffers(device.Get(), deviceContext.Get());
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize light buffer.");
 
-        if (!cube.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
+        lights.ambientColor = {1.0f, 1.0f, 1.0f};
+        lights.ambientStrength = 0.06f;
+        lights.shininess = 128;
+        lights.specularColor = {1.0f, 1.0f, 1.0f};
+
+        DirectionalLight d{};
+
+        d.enabled = true;
+        d.color = {1.0f, 0.97f, 0.90f};
+        d.strength = 0.3f;
+        d.direction = {0.0f, -1.0f, 1.0f};
+
+        lights.directional = d;
+
+        PointLight p{};
+
+        p.enabled = true;
+        p.color = {0.0f, 0.0f, 1.0f};
+        p.strength = 1.2f;
+        p.atten = {1.0f, 0.045f, 0.0075f};
+
+        std::string filePath = "../Data/Objects/lightbulb/spheree.stl";
+        if (!p.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
             return false;
+        }
+        p.GetModelNotConst().SetSolidDiffuseColor(Color(0, 0, 255));
+        p.SetPosition(-4.0f, 25.0f, 47.0f);
+        p.SetScale(0.01f, 0.01f, 0.01f);
+
+        sphereKeysBlue = geometry.RegisterModel(p.GetModel(), &program_emissive);
+        for (auto &k: sphereKeysBlue) {
+            k.material->emissiveColor = {0.0f, 0.0f, 1.0f};
+            k.material->emissiveStrength = 1.2f;
+        }
+
+        pointLightBlue = lights.points.size();
+        lights.points.emplace_back(p);
+
+
+        PointLight p1{};
+        p1.enabled = true;
+        p1.strength = 1.2f;
+        p1.atten = {1.0f, 0.045f, 0.0075f};
+        p1.color = {1.0f, 0.0f, 0.0f};
+        if (!p1.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+        p1.GetModelNotConst().SetSolidDiffuseColor(Color(255, 0, 0));
+        p1.SetPosition(4.0f, 25.0f, 47.0f);
+        p1.SetScale(0.01f, 0.01f, 0.01f);
+
+        sphereKeysRed = geometry.RegisterModel(p1.GetModel(), &program_emissive);
+
+        for (auto &k: sphereKeysRed) {
+            k.material->emissiveColor = {1.0f, 0.0f, 0.0f};
+            k.material->emissiveStrength = 1.2f;
+        }
+
+        pointLightRed = lights.points.size();
+        lights.points.emplace_back(p1);
+
+
+        SpotLight s{};
+        s.enabled = true;
+        s.color = {1.0f, 0.95f, 0.8f};
+        s.strength = 1.5f;
+        s.atten = {1.0f, 0.045f, 0.0075f};
+        s.direction = {-0.3f, -1.0f, 1.2f};
+
+        float innerDeg = 18.0f, outerDeg = 28.0f;
+        s.innerCos = cosf(DirectX::XMConvertToRadians(innerDeg));
+        s.outerCos = cosf(DirectX::XMConvertToRadians(outerDeg));
+        s.innerCos = std::max(s.innerCos, s.outerCos);
+
+        filePath = "../Data/Objects/lightbulb/textures/flashlight.fbx";
+        if (!s.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        s.SetScale(0.02f, 0.02f, 0.02f);
+        s.SetRotation(DX::XM_PIDIV2, 0.0f, 0.0f);
+        s.SetPosition(5.0f, 3.0f, 12.0f);
+
+        spotLightKeys = geometry.RegisterModel(s.GetModel(), &program_not_inst);
+
+        spotLight = lights.spots.size();
+        lights.spots.emplace_back(std::move(s));
+
+        SpotLight s1 = s;
+        filePath = "../Data/Objects/lightbulb/spheree.stl";
+        if (!s1.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+        s1.GetModelNotConst().SetSolidDiffuseColor(Color(0, 255, 0));
+        s1.SetScale(0.01f, 0.01f, 0.01f);
+        s1.SetPosition(-5.0f, 3.0f, 12.0f);
+        s1.color = {0.0f, 1.0f, 0.0f};
+
+        sphereKeysGreen = geometry.RegisterModel(s1.GetModel(), &program_emissive);
+        spotLightGreen = lights.spots.size();
+        lights.spots.emplace_back(std::move(s1));
+
+        for (auto &k: sphereKeysGreen) {
+            k.material->emissiveColor = {0.0f, 1.0f, 0.0f};
+            k.material->emissiveStrength = 1.2f;
+        }
+
+
+        filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
+
+        if (!cube.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
 
         cube.SetPosition(0.0f, 0.0f, -10.0f);
 
+        cube.SetScale(0.5f, 0.5f, 0.5f);
 
-        cubeKeys = geometry.RegisterModel(cube.GetModel(), &program_);
+
+        cubeKeys = geometry.RegisterModel(cube.GetModel(), &program_inst);
 
         filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
 
-        if (!amogus.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
+        if (!amogus.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
             return false;
+        }
 
-        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program_);
+        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program_inst);
 
         amogus.SetPosition(0.0f, 0.0f, 40.0f);
 
         filePath = "../Data/Objects/girlie/final_v01.obj";
+        // filePath = "../Data/Objects/miside/MitaSideGirl.fbx";
 
-        if (!girlie.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer))
+        if (!girlie.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
             return false;
+        }
 
-        girlieKeys = geometry.RegisterModel(girlie.GetModel(), &program_);
+
+        girlieKeys = geometry.RegisterModel(girlie.GetModel(), &program_not_inst);
 
         girlie.SetPosition(0.0f, 5.0f, 50.0f);
         girlie.SetScale(0.2f, 0.2f, 0.2f);
-        girlie.SetRotation(0.0f, DX::XM_PI, 0.0f);
+
 
         Microsoft::WRL::ComPtr<ID3D11Resource> texRes;
         hr = DirectX::CreateWICTextureFromFile(
@@ -329,12 +441,27 @@ bool Graphics::InitializeScene() {
         MeshCPU planeMesh = ProceduralMesh::Plane(400.0f, 400.0f,
                                                   40.0f, 40.0f);
 
-        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get(), &program_);
-        hasGround = true;
+        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get(), &program_not_inst);
 
         camera.SetPosition(0.0f, 5.0f, -5.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
                                    1000.0f);
+
+        geometry.submitGridStatic(RenderMode::Instanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
+        geometry.submitGridStatic(RenderMode::Instanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
+
+        geometry.submitGridStatic(RenderMode::NonInstanced, lights.points[pointLightBlue], sphereKeysBlue, 1, 1, 0.0f,
+                                  0.0f);
+        geometry.submitGridStatic(RenderMode::NonInstanced, lights.points[pointLightRed], sphereKeysRed, 1, 1, 0.0f,
+                                  0.0f);
+
+        geometry.submitGridStatic(RenderMode::NonInstanced, lights.spots[spotLightGreen], sphereKeysGreen, 1, 1, 0.0f,
+                                  0.0f);
+
+        DirectX::XMFLOAT4X4 WT{};
+        DirectX::XMStoreFloat4x4(&WT,
+                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -0.001f, 0.0f)));
+        geometry.AddStatic(RenderMode::NonInstanced, groundKey, WT);
 
         return true;
     } catch (COMException &exception) {

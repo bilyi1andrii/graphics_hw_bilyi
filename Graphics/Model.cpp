@@ -35,6 +35,12 @@ void Model::Draw(const DX::XMMATRIX &worldMatrix, const DX::XMMATRIX &viewProjec
 
 const std::vector<Mesh> &Model::Meshes() const { return meshes; }
 
+void Model::SetSolidDiffuseColor(Color c) {
+    for (auto & m: meshes) {
+        m.SetSingleDiffuseTexture(Texture(device, c, aiTextureType_DIFFUSE));
+    }
+}
+
 
 bool Model::LoadModel(const std::string &filePath) {
     Assimp::Importer importer;
@@ -47,23 +53,25 @@ bool Model::LoadModel(const std::string &filePath) {
     if (pScene == nullptr)
         return false;
 
-    ProcessNode(pScene->mRootNode, pScene);
+    ProcessNode(pScene->mRootNode, pScene, DX::XMMatrixIdentity());
 
     return true;
 }
 
-void Model::ProcessNode(aiNode *node, const aiScene *scene) {
+void Model::ProcessNode(aiNode *node, const aiScene *scene, const DX::XMMATRIX &parentTransformMatrix) {
+    DX::XMMATRIX nodeTransformMatrix = DX::XMMatrixTranspose(DX::XMMATRIX(&node->mTransformation.a1)) * parentTransformMatrix;
+
     for (UINT i = 0; i < node->mNumMeshes; i++) {
         aiMesh *mesh = scene->mMeshes[node->mMeshes[i]];
-        meshes.emplace_back(ProcessMesh(mesh, scene));
+        meshes.emplace_back(ProcessMesh(mesh, scene, nodeTransformMatrix));
     }
 
     for (UINT i = 0; i < node->mNumChildren; i++) {
-        ProcessNode(node->mChildren[i], scene);
+        ProcessNode(node->mChildren[i], scene, nodeTransformMatrix);
     }
 }
 
-Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene) {
+Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &transformMatrix) {
     std::vector<Vertex> vertices;
     std::vector<DWORD> indices;
 
@@ -73,6 +81,10 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene) {
         vertex.pos.x = mesh->mVertices[i].x;
         vertex.pos.y = mesh->mVertices[i].y;
         vertex.pos.z = mesh->mVertices[i].z;
+
+        vertex.normal.x = mesh->mNormals[i].x;
+        vertex.normal.y = mesh->mNormals[i].y;
+        vertex.normal.z = mesh->mNormals[i].z;
 
         if (mesh->mTextureCoords[0]) {
             vertex.texCoord.x = mesh->mTextureCoords[0][i].x;
@@ -93,7 +105,7 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene) {
     std::vector<Texture> diffuseTextures = LoadMaterialTextures(material, aiTextureType::aiTextureType_DIFFUSE, scene);
     textures.insert(textures.end(), diffuseTextures.begin(), diffuseTextures.end());
 
-    return Mesh{device, deviceContext, vertices, indices, textures};
+    return Mesh{device, deviceContext, vertices, indices, textures, transformMatrix};
 }
 
 

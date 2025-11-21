@@ -12,6 +12,13 @@ MotionObj::MotionObj()
 {
 }
 
+void MotionObj::UpdateDirectionVectors() {
+    DX::XMMATRIX vecRotationMatrix = DX::XMMatrixRotationRollPitchYaw(rot.x, rot.y, 0.0f);
+    vec_forward = XMVector3TransformCoord(DEFAULT_FORWARD_VECTOR, vecRotationMatrix);
+    vec_right = XMVector3TransformCoord(DEFAULT_RIGHT_VECTOR, vecRotationMatrix);
+}
+
+
 const DX::XMVECTOR &MotionObj::GetPositionVector() const {
     return posVector;
 }
@@ -34,6 +41,7 @@ void MotionObj::SetPosition(const DX::XMVECTOR &in_pos) {
 }
 
 void MotionObj::SetPosition(const DX::XMFLOAT3 &in_pos) {
+    pos = in_pos;
     posVector = XMLoadFloat3(&in_pos);
 }
 
@@ -48,7 +56,7 @@ void MotionObj::AdjustPosition(const DX::XMVECTOR &in_pos) {
 }
 
 void MotionObj::AdjustPosition(const DX::XMFLOAT3 &in_pos) {
-    pos.x += in_pos.y;
+    pos.x += in_pos.x;
     pos.y += in_pos.y;
     pos.z += in_pos.z;
     posVector = XMLoadFloat3(&pos);
@@ -133,4 +141,10 @@ DX::XMVECTOR MotionObj::GetBackwardVector() const {
 
 DX::XMVECTOR MotionObj::GetLeftVector() const {
     return DX::XMVectorNegate(vec_right);
+}
+
+DX::XMFLOAT3 MotionObj::ConvertToFloat3(const DX::XMVECTOR &v) {
+    DX::XMFLOAT3 out;
+    XMStoreFloat3(&out, v);
+    return out;
 }

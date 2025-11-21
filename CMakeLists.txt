@@ -28,6 +28,10 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/GeometrySystem.h
         Graphics/GeometrySystem.cpp
         Graphics/ProceduralMesh.cpp
+        Graphics/Light.h
+        Graphics/Light.cpp
+        Graphics/LightManager.h
+        Graphics/LightManager.cpp
 )
 
 # DirectXTK Setup
@@ -84,44 +88,41 @@ add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
         "$<TARGET_FILE_DIR:${CMAKE_PROJECT_NAME}>"
 )
 
-set(SHADER_VS_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/vertexshader.hlsl)
-set(SHADER_VS_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_vs.cso)
+set(SHADER_DIR "${CMAKE_SOURCE_DIR}/Shaders")
+set(FXC_EXECUTABLE "fxc.exe")
 
-set(SHADER_VS2_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/vertexshader_not_instanced.hlsl)
-set(SHADER_VS2_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_vs_not_instanced.cso)
+file(GLOB VS_SHADERS CONFIGURE_DEPENDS "${SHADER_DIR}/vs_*.hlsl")
+file(GLOB PS_SHADERS CONFIGURE_DEPENDS "${SHADER_DIR}/ps_*.hlsl")
 
-set(SHADER_PS_SOURCE ${CMAKE_SOURCE_DIR}/Shaders/pixelshader.hlsl)
-set(SHADER_PS_OUTPUT ${CMAKE_SOURCE_DIR}/Shaders/shader_ps.cso)
+set(ALL_SHADERS ${VS_SHADERS} ${PS_SHADERS})
+set(COMPILED_CSOS)
 
+set(SHADER_BIN_DIR "${CMAKE_SOURCE_DIR}/shaders_bin")
+file(MAKE_DIRECTORY "${SHADER_BIN_DIR}")
 
+foreach(SHADER ${ALL_SHADERS})
+    get_filename_component(NAME_WE "${SHADER}" NAME_WE)
+    set(OUT_CSO "${SHADER_BIN_DIR}/${NAME_WE}.cso")
 
+    if(NAME_WE MATCHES "^vs_")
+        set(PROFILE "vs_5_0")
+    elseif(NAME_WE MATCHES "^ps_")
+        set(PROFILE "ps_5_0")
+    else()
+        message(FATAL_ERROR "Unknown shader type (expected vs_/ps_ prefix): ${SHADER}")
+    endif()
 
-add_custom_command(
-        OUTPUT ${SHADER_VS_OUTPUT}
-        COMMAND fxc.exe /T vs_5_0 /E main /Fo ${SHADER_VS_OUTPUT} ${SHADER_VS_SOURCE}
-        DEPENDS ${SHADER_VS_SOURCE}
-        COMMENT "Compiling vertex shader"
-)
+    add_custom_command(
+            OUTPUT "${OUT_CSO}"
+            COMMAND "${FXC_EXECUTABLE}" /T ${PROFILE} /E main ${SHADER_FLAGS} /Fo "${OUT_CSO}" "${SHADER}"
+            DEPENDS "${SHADER}"
+            COMMENT "Compiling ${PROFILE}: ${NAME_WE}.hlsl"
+            VERBATIM
+    )
 
-add_custom_command(
-        OUTPUT ${SHADER_VS2_OUTPUT}
-        COMMAND fxc.exe /T vs_5_0 /E main /Fo ${SHADER_VS2_OUTPUT} ${SHADER_VS2_SOURCE}
-        DEPENDS ${SHADER_VS2_SOURCE}
-        COMMENT "Compiling vertex shader"
-)
+    list(APPEND COMPILED_CSOS "${OUT_CSO}")
+endforeach()
 
-add_custom_command(
-        OUTPUT ${SHADER_PS_OUTPUT}
-        COMMAND fxc.exe /T ps_5_0 /E main /Fo ${SHADER_PS_OUTPUT} ${SHADER_PS_SOURCE}
-        DEPENDS ${SHADER_PS_SOURCE}
-        COMMENT "Compiling pixel shader"
-)
-
-add_custom_target(compile_shaders ALL DEPENDS ${SHADER_PS_OUTPUT}
-        ${SHADER_VS_OUTPUT}
-        ${SHADER_PS2_OUTPUT}
-        ${SHADER_VS2_OUTPUT}
-)
-
+add_custom_target(compile_shaders ALL DEPENDS ${COMPILED_CSOS})
 
 add_dependencies(${CMAKE_PROJECT_NAME} compile_shaders)

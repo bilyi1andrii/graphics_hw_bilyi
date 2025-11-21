@@ -7,8 +7,8 @@
 #include "Shaders.h"
 #include <WICTextureLoader.h>
 #include "Camera.h"
-#include "GameObject.h"
 #include "GeometrySystem.h"
+#include "LightManager.h"
 
 class Graphics {
 public:
@@ -18,6 +18,13 @@ public:
 
     Camera camera;
     GeometrySystem geometry;
+
+    LightManager lights;
+    size_t pointLightRed;
+    size_t pointLightBlue;
+    size_t spotLight;
+    size_t spotLightGreen;
+
     GameObject cube;
     GameObject amogus;
     GameObject girlie;
@@ -34,9 +41,19 @@ private:
     Microsoft::WRL::ComPtr<IDXGISwapChain> swapchain;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> renderTargetView;
 
-    VertexShader vertexshader;
-    PixelShader pixelshader;
+    VertexShader vertexshader_inst;
+    VertexShader vertexshader_not_inst;
+
+    PixelShader pixelshader_light;
+    PixelShader pixelshader_nolight;
+    PixelShader pixelshader_emissive;
+
+    ProgramHandle program_inst;
+    ProgramHandle program_not_inst;
+    ProgramHandle program_emissive;
+
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
+    ConstantBuffer<CB_PS_CameraPosition> cameraPositionBuffer;
 
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depthStencilView;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthStencilBuffer;
@@ -44,24 +61,23 @@ private:
 
 
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState;
-
     Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerState;
 
     int windowHeight = 0;
     int windowWidth = 0;
 
-    ProgramHandle program_;
-
     std::vector<BatchKey> cubeKeys;
     std::vector<BatchKey> amogusKeys;
     std::vector<BatchKey> girlieKeys;
+    std::vector<BatchKey> sphereKeysBlue;
+    std::vector<BatchKey> sphereKeysRed;
+    std::vector<BatchKey> sphereKeysGreen;
+    std::vector<BatchKey> spotLightKeys;
 
     BatchKey groundKey{};
-    bool hasGround = false;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
 
-    VertexShader vertexshader_not_inst;
-    ProgramHandle programNotInstanced;
+
 };
 
 
