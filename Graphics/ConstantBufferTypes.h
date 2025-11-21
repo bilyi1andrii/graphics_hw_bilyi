@@ -35,9 +35,6 @@ struct ObjectCB {
     DX::XMFLOAT4X4 world;
 };
 
-// struct CB_PS_CameraPosition {
-//     DX::XMFLOAT3 position;
-// };
 
 struct CB_PS_Light {
     DX::XMFLOAT3 ambientColor;
@@ -82,5 +79,11 @@ struct CB_PS_Shadow {
     DX::XMMATRIX lightViewProj;
 };
 
+
+struct CB_PS_TonemapData {
+    UINT TonemapMode;
+    float Exposure;
+    float Gamma;
+};
 
 #endif //D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H

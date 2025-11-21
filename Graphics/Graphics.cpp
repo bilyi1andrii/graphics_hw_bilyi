@@ -150,6 +150,8 @@ void Graphics::ToneMapToBackBuffer() {
 
     deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
 
+    deviceContext->PSSetConstantBuffers(0, 1, tonemapCB.GetAddressOf());
+
     deviceContext->IASetInputLayout(nullptr);
     deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     deviceContext->Draw(3, 0);
@@ -169,7 +171,7 @@ void Graphics::RenderFrame(RenderMode mode) {
     ImGui::Text("Simple Configurations.");
 
     ImGui::DragFloat3("Translation X/Y/Z", ui.translationOffset, 0.1f, -50.f, 50.f);
-    ImGui::DragFloat("Spotlight Strength", &ui.lightStrength, 0.1f, 0.0f, 3.0f);
+    ImGui::DragFloat("Spotlight Strength", &ui.lightStrength, 0.1f, 0.0f, 10.0f);
 
     static const char *shadowItems[] = {
         "0: No PCF, No Comparison Sampler",
@@ -180,6 +182,28 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     ImGui::Combo("Shadow Mode", &ui.shadowMode, shadowItems, IM_ARRAYSIZE(shadowItems));
     ImGui::DragFloat("Shadow Bias", &ui.shadowBias, 0.001f, 0.00001f, 1.0f);
+
+
+    static const char* tonemapItems[] = {
+        "0: Linear + sRGB",
+        "1: sRGB only",
+        "2: ACES fitted",
+        "3: Uncharted2",
+        "4: Filmic",
+        "5: Reinhard",
+        "6: Reinhard Luma",
+        "7: RomBinDaHouse"
+    };
+
+    ImGui::Combo("Tonemap Mode", &ui.tonemapMode,
+             tonemapItems, IM_ARRAYSIZE(tonemapItems));
+
+    // Exposure in EV (stops) from -10..+10, convert to 2^EV in shader/CPU
+    ImGui::SliderFloat("Exposure (EV)", &ui.tonemapExposureEV, -10.0f, 10.0f);
+
+    // Gamma tweak if you want; default 2.2
+    ImGui::SliderFloat("Gamma", &ui.tonemapGamma, 1.0f, 3.0f);
+
 
     ImGui::End();
 
@@ -202,6 +226,13 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     RenderSkybox();
     RenderMain(mode);
+
+    float exposureLinear = std::pow(2.0f, ui.tonemapExposureEV);
+
+    tonemapCB.data.TonemapMode = ui.tonemapMode;
+    tonemapCB.data.Exposure = exposureLinear;
+    tonemapCB.data.Gamma = ui.tonemapGamma;
+    tonemapCB.ApplyChanges();
 
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
     ToneMapToBackBuffer();
@@ -603,6 +634,9 @@ bool Graphics::InitializeScene() {
         hr = shadowSettingsBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize shadow settings buffer.");
 
+        hr = tonemapCB.Initialize(device.Get(), deviceContext.Get());
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize tonemapping buffer.");
+
         geometry.Initialize(device.Get(), deviceContext.Get());
 
         hr = lights.InitializeBuffers(device.Get(), deviceContext.Get());
@@ -626,7 +660,7 @@ bool Graphics::InitializeScene() {
 
         p.enabled = true;
         p.color = {0.0f, 0.0f, 1.0f};
-        p.strength = 1.2f;
+        p.strength = 3.5f;
         p.atten = {1.0f, 0.045f, 0.0075f};
 
         std::string filePath = "../Data/Objects/lightbulb/spheree.stl";
@@ -641,7 +675,7 @@ bool Graphics::InitializeScene() {
         sphereKeysBlue = geometry.RegisterModel(p.GetModel());
         for (auto &k: sphereKeysBlue) {
             k.material->emissiveColor = {0.0f, 0.0f, 1.0f};
-            k.material->emissiveStrength = 1.2f;
+            k.material->emissiveStrength = 3.2f;
         }
 
         pointLightBlue = lights.points.size();
@@ -650,7 +684,7 @@ bool Graphics::InitializeScene() {
 
         PointLight p1{};
         p1.enabled = true;
-        p1.strength = 1.2f;
+        p1.strength = 3.5f;
         p1.atten = {1.0f, 0.045f, 0.0075f};
         p1.color = {1.0f, 0.0f, 0.0f};
         if (!p1.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
@@ -665,7 +699,7 @@ bool Graphics::InitializeScene() {
 
         for (auto &k: sphereKeysRed) {
             k.material->emissiveColor = {1.0f, 0.0f, 0.0f};
-            k.material->emissiveStrength = 1.2f;
+            k.material->emissiveStrength = 3.2f;
         }
 
         pointLightRed = lights.points.size();

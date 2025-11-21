@@ -23,6 +23,9 @@ struct UiState {
     float translationOffset[3] = {0.0f, 5.0f, 50.0f};
     float shadowBias = 0.001f;
     int shadowMode = 0;
+    int tonemapMode = 7;
+    float tonemapExposureEV = 0;
+    float tonemapGamma = 2.2f;
 };
 
 class Graphics {
@@ -145,6 +148,7 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> hdrSRV;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> hdrRTV;
+    ConstantBuffer<CB_PS_TonemapData> tonemapCB;
 
 };
 

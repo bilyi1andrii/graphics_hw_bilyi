@@ -10,18 +10,18 @@ Kd 1 1 1
 Ks 0 0 0
 d 1
 illum 2
-map_Kd Among_Us_Guy_AO.png
+map_Kd Among_Us_Guy_Albedo.png
 
 newmtl Material.002
 Kd 1 1 1
 Ks 0 0 0
 d 1
 illum 2
-map_Kd Among_Us_Guy_Normal.png
+map_Kd Among_Us_Guy_Albedo.png
 
 newmtl Material.003
 Kd 1 1 1
 Ks 0 0 0
 d 1
 illum 2
-map_Kd Among_Us_Guy_Roughness.png
+map_Kd Among_Us_Guy_Albedo.png
