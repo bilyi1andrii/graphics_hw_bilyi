@@ -32,6 +32,18 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/Light.cpp
         Graphics/LightManager.h
         Graphics/LightManager.cpp
+        Graphics/ImGui/imgui.cpp
+
+        Graphics/ImGui/imgui_draw.cpp
+        Graphics/ImGui/imgui_impl_dx11.cpp
+        Graphics/ImGui/imgui_impl_win32.cpp
+        Graphics/ImGui/imgui_tables.cpp
+        Graphics/ImGui/imgui_widgets.cpp
+        Graphics/ShadowMap.h
+        Graphics/ShadowMap.cpp
+        Graphics/SkyBox.h
+        Graphics/SkyBox.cpp
+
 )
 
 # DirectXTK Setup

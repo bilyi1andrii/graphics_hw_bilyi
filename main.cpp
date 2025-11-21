@@ -22,7 +22,7 @@ int APIENTRY wWinMain(HINSTANCE hIstance,
     }
 
     Engine engine;
-    if (!engine.Initialize(hIstance, "Title", "MyWindowClass", 800, 600))
+    if (!engine.Initialize(hIstance, "Title", "MyWindowClass", 1280, 720))
         return 0;
 
     int phase = 0; // 0 = Instanced, 1 = NonInstanced, 2 = done

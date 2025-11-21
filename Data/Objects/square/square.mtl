@@ -1,0 +1,14 @@
+# square.mtl
+
+newmtl SquareMat
+
+# Base color (light gray)
+Kd 0.8 0.8 0.8
+
+# Overall opacity (0 = fully transparent, 1 = fully opaque)
+d 0.5
+
+# Optional: if you later add a texture with alpha, reference it here.
+# The texture's alpha will typically be used together with 'd':
+# final_alpha = texture_alpha * d
+map_Kd square_diffuse.png

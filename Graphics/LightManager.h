@@ -19,12 +19,10 @@ public:
 
     HRESULT InitializeBuffers(ID3D11Device *dev, ID3D11DeviceContext *ctx);
     void uploadAndBind(ID3D11DeviceContext *ctx);
+    ConstantBuffer<CB_PS_Light> & GetBuffer() { return lightBuffer; }
 
 private:
-    ConstantBuffer<CB_PS_lighting> lightBuffer;
-    ConstantBuffer<CB_PS_DirectionalLight> directionalLightBuffer;
-    ConstantBuffer<CB_PS_PointLights> pointLightBuffer;
-    ConstantBuffer<CB_PS_SpotLights> spotLightBuffer;
+    ConstantBuffer<CB_PS_Light> lightBuffer;
 };
 
 #endif //MY_ENGINE_LIGHTMANAGER_H

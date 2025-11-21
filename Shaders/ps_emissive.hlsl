@@ -1,4 +1,4 @@
-cbuffer CB_Material : register(b5)
+cbuffer CB_Material : register(b1)
 {
     float3 emissiveColor;
     float emissiveStrength;

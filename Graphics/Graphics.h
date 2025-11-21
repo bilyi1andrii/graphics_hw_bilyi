@@ -2,13 +2,28 @@
 #define D3D11_TUTORIAL_GRAPHICS_H
 
 #include <d3d11.h>
+#include <WICTextureLoader.h>
+#include <SpriteBatch.h>
+#include <SpriteFont.h>
 
 #include "AdapterReader.h"
 #include "Shaders.h"
-#include <WICTextureLoader.h>
 #include "Camera.h"
 #include "GeometrySystem.h"
 #include "LightManager.h"
+#include "ShadowMap.h"
+#include "Timer.h"
+#include "ImGui/imgui.h"
+#include "ImGui/imgui_impl_win32.h"
+#include "ImGui/imgui_impl_dx11.h"
+#include "SkyBox.h"
+
+struct UiState {
+    float lightStrength = 1.0f;
+    float translationOffset[3] = {0.0f, 5.0f, 50.0f};
+    float shadowBias = 0.001f;
+    int shadowMode = 0;
+};
 
 class Graphics {
 public:
@@ -28,13 +43,20 @@ public:
     GameObject cube;
     GameObject amogus;
     GameObject girlie;
+    GameObject argenti;
+    GameObject bocchi;
+    GameObject maomao;
 
 private:
     bool InitializeDirectX(HWND hwnd);
-
     bool InitializeShaders();
-
     bool InitializeScene();
+
+    void RenderFPS();
+    void RenderMain(RenderMode mode);
+    void RenderShadow();
+    void RenderSkybox();
+
 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> deviceContext;
@@ -43,25 +65,32 @@ private:
 
     VertexShader vertexshader_inst;
     VertexShader vertexshader_not_inst;
+    VertexShader vs_shadow_not_inst;
 
     PixelShader pixelshader_light;
     PixelShader pixelshader_nolight;
     PixelShader pixelshader_emissive;
 
-    ProgramHandle program_inst;
-    ProgramHandle program_not_inst;
-    ProgramHandle program_emissive;
+    Program program_inst;
+    Program program_not_inst;
+    Program program_emissive;
+    Program program_shadow;
 
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
-    ConstantBuffer<CB_PS_CameraPosition> cameraPositionBuffer;
+    ConstantBuffer<CB_PS_Shadow> shadowSettingsBuffer;
 
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depthStencilView;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthStencilBuffer;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depthStencilState;
 
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depthStencilStateNoWrite;
+    Microsoft::WRL::ComPtr<ID3D11BlendState> alphaBlendState;
 
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerState;
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizerStateCullNone;
+
     Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerState;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> shadowCmpSmp;
 
     int windowHeight = 0;
     int windowWidth = 0;
@@ -74,9 +103,37 @@ private:
     std::vector<BatchKey> sphereKeysGreen;
     std::vector<BatchKey> spotLightKeys;
 
+    std::vector<BatchKey> argentiKeys;
+    std::vector<BatchKey> bocchiKeys;
+    std::vector<BatchKey> maomaoKeys;
+
     BatchKey groundKey{};
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
 
+    GameObject square_red;
+    std::vector<BatchKey> square_red_key;
+
+    GameObject square_blue;
+    std::vector<BatchKey> square_blue_key;
+
+    GameObject square_green;
+    std::vector<BatchKey> square_green_key;
+
+
+    // Text
+    std::unique_ptr<DX::SpriteBatch> spriteBatch;
+    std::unique_ptr<DX::SpriteFont> spriteFont;
+
+    Timer fpsTimer;
+    UiState ui;
+
+    ShadowMap shadowMap;
+    D3D11_VIEWPORT mainViewPort{};
+
+    SkyBox skybox;
+    VertexShader skyVS;
+    PixelShader skyPS;
+    Program program_sky;
 
 };
 

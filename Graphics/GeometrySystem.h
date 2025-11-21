@@ -12,17 +12,38 @@
 #include "GameObject.h"
 #include "InstanceBuffer.h"
 
-struct ProgramHandle {
+
+struct Program {
     ID3D11VertexShader *vs = nullptr;
     ID3D11PixelShader *ps = nullptr;
     ID3D11InputLayout *il = nullptr;
+    // ID3D11RasterizerState *rs = nullptr;
+    // ID3D11DepthStencilState *dss = nullptr;
+    // ID3D11BlendState *bs = nullptr;
+    // D3D11_PRIMITIVE_TOPOLOGY topo = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+
+    void Bind(ID3D11DeviceContext *ctx, UINT stencilRef = 0) const {
+        ctx->IASetInputLayout(il);
+        // ctx->IASetPrimitiveTopology(topo);
+        ctx->VSSetShader(vs, nullptr, 0);
+        ctx->PSSetShader(ps, nullptr, 0);
+        // ctx->RSSetState(rs);
+        // ctx->OMSetDepthStencilState(dss, stencilRef);
+        // float blendFactor[4] = {0, 0, 0, 0};
+        // ctx->OMSetBlendState(bs, blendFactor, 0xFFFFFFFF);
+    }
 };
 
 struct Material {
     std::vector<Texture> textures;
     DX::XMFLOAT3 emissiveColor = {0, 0, 0};
     float emissiveStrength = 0.0f;
+    float opacity = 1.0f;
+
+    bool hasEmissive() const { return emissiveStrength > 0.0f; }
 };
+
+using MaterialPred = std::function<bool(const Material &)>;
 
 struct MeshGpu {
     Microsoft::WRL::ComPtr<ID3D11Buffer> vb;
@@ -42,19 +63,24 @@ namespace ProceduralMesh {
 
 
 struct BatchKey {
-    ProgramHandle program;
+    // ProgramHandle program;
     MeshGpu *mesh = nullptr;
     Material *material = nullptr;
 
     bool operator==(const BatchKey &o) const {
-        return program.vs == o.program.vs && program.ps == o.program.ps && program.il == o.program.il
-               && mesh == o.mesh && material == o.material;
+        // program.vs == o.program.vs && program.ps == o.program.ps && program.il == o.program.il
+        return mesh == o.mesh && material == o.material;
     }
 };
 
 
 struct InstanceData {
     DirectX::XMFLOAT4X4 world;
+};
+
+struct TransparentItem {
+    BatchKey key;
+    InstanceData instance{};
 };
 
 struct BatchBucket {
@@ -82,29 +108,37 @@ public:
 
     bool Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx);
 
-    std::vector<BatchKey> RegisterModel(const Model &model, ProgramHandle *prog);
+    std::vector<BatchKey> RegisterModel(const Model &model);
 
     void AddDynamic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
     void AddStatic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
 
-    void Render(RenderMode mode);
-    void RenderAll() {
-        Render(RenderMode::Instanced);
-        Render(RenderMode::NonInstanced);
-    };
+    void Render(RenderMode mode, Program &program, bool clearBuckets = true, MaterialPred pred = nullptr);
 
-    BatchKey RegisterCPU(
-       ID3D11Device *device,
-       const MeshCPU &mesh,
-       ID3D11ShaderResourceView *albedoSRV,
-       ProgramHandle *prog);
+    void AddTransparent(const BatchKey &key,
+                        const DirectX::XMFLOAT4X4 &world);
+
+    void submitSingle(const std::vector<BatchKey> &keys, const GameObject &go);
+
+    void RenderTransparent(const DirectX::XMFLOAT3 &cameraPos, Program &program);
+
+    BatchKey RegisterCPU(ID3D11Device *in_device,
+                         const MeshCPU &meshCPU,
+                         ID3D11ShaderResourceView *albedoSRV);
 
     ConstantBuffer<ObjectCB> objectCB;
     ConstantBuffer<CB_PS_Material> materialCB;
 
 private:
-    MeshGpu* makeMesh() { meshPool.push_back(new MeshGpu()); return meshPool.back(); }
-    Material* makeMat() { materialPool.push_back(new Material()); return materialPool.back(); }
+    MeshGpu *makeMesh() {
+        meshPool.push_back(new MeshGpu());
+        return meshPool.back();
+    }
+
+    Material *makeMat() {
+        materialPool.push_back(new Material());
+        return materialPool.back();
+    }
 
     void destroyAll() {
         bucketsInstancedDynamic.clear();
@@ -112,8 +146,8 @@ private:
         bucketsNonInstancedDynamic.clear();
         bucketsNonInstancedStatic.clear();
 
-        for (auto* p: meshPool) delete p;
-        for (auto* p: materialPool) delete p;
+        for (auto *p: meshPool) delete p;
+        for (auto *p: materialPool) delete p;
         meshPool.clear();
         materialPool.clear();
     }
@@ -127,6 +161,7 @@ private:
     BatchBucket &getOrCreate(std::vector<BatchBucket> &list, const BatchKey &key);
 
     void AddObject(RenderMode mode, ObjectType obj_type, const BatchKey &key, const DX::XMFLOAT4X4 &world);
+
 
     template<class AddFunc>
     static void submitGrid(const GameObject &go, const std::vector<BatchKey> &keys, int rows, int cols,
@@ -163,8 +198,10 @@ private:
     std::vector<BatchBucket> bucketsInstancedStatic;
     std::vector<BatchBucket> bucketsNonInstancedStatic;
 
-    std::vector<MeshGpu*>    meshPool;
-    std::vector<Material*>   materialPool;
+    std::vector<TransparentItem> transparentNonInstanced;
+
+    std::vector<MeshGpu *> meshPool;
+    std::vector<Material *> materialPool;
 };
 
 #endif //MY_ENGINE_GEOMETRYSYSTEM_H

@@ -15,7 +15,7 @@
 class Mesh {
 public:
     Mesh(ID3D11Device *device, ID3D11DeviceContext *deviceContext, std::vector<Vertex> &vertices,
-         std::vector<DWORD> &indices, std::vector<Texture> &textures, const DX::XMMATRIX &matrixTransform);
+         std::vector<DWORD> &indices, std::vector<Texture> &textures, const DX::XMMATRIX &matrixTransform, float op);
 
     Mesh(const Mesh &mesh);
 
@@ -26,6 +26,7 @@ public:
     ID3D11Buffer *GetIB() const { return indexbuffer.Get(); }
     UINT GetIndexCount() const { return indexbuffer.IndexCount(); }
     const std::vector<Texture> &GetTextures() const { return textures; }
+    const float GetOpacity() const { return opacity; }
 
     void SetSingleDiffuseTexture(const Texture& texture);
 
@@ -35,6 +36,7 @@ private:
     ID3D11DeviceContext *deviceContext;
     std::vector<Texture> textures;
     DX::XMMATRIX transformMatrix;
+    float opacity;
 
 };
 

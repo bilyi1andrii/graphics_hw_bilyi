@@ -5,6 +5,7 @@
 bool Graphics::Initialize(HWND hwnd, int width, int height) {
     windowWidth = width;
     windowHeight = height;
+    fpsTimer.Start();
 
     if (!InitializeDirectX(hwnd))
         return false;
@@ -15,35 +16,173 @@ bool Graphics::Initialize(HWND hwnd, int width, int height) {
     if (!InitializeScene())
         return false;
 
+    // Setup ImGui
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO &io = ImGui::GetIO();
+    ImGui_ImplWin32_Init(hwnd);
+    ImGui_ImplDX11_Init(device.Get(), deviceContext.Get());
+    ImGui::StyleColorsDark();
+
     return true;
 }
 
-void Graphics::RenderFrame(RenderMode mode) {
-    cameraPositionBuffer.data.position = camera.GetPositionFloat3();
-    cameraPositionBuffer.ApplyChanges();
+void Graphics::RenderFPS() {
+    static int fpsCounter = 0;
+    static std::string fpsString = "FPS: 0";
+    fpsCounter++;
+    if (fpsTimer.GetMilisecondsElapsed() > 1000.0) {
+        fpsString = "FPS: " + std::to_string(fpsCounter);
+        fpsCounter = 0;
+        fpsTimer.Restart();
+    }
+    spriteBatch->Begin();
+    spriteFont->DrawString(spriteBatch.get(), StringConverter::StringToWide(fpsString).c_str(),
+                           DX::XMFLOAT2(0.0f, 0.0f), DX::Colors::White, 0.0f,
+                           DX::XMFLOAT2(0.0f, 0.0f), DX::XMFLOAT2(1.0f, 1.0f));
+    spriteBatch->End();
+}
 
-    deviceContext->PSSetConstantBuffers(4, 1, cameraPositionBuffer.GetAddressOf());
+void Graphics::RenderSkybox() {
+    {
+        program_sky.Bind(deviceContext.Get());
+        deviceContext->OMSetDepthStencilState(depthStencilStateNoWrite.Get(), 0);
+        deviceContext->RSSetState(rasterizerStateCullNone.Get());
+
+        auto view = camera.GetViewMatrix();
+        view.r[3] = DirectX::XMVectorSet(0.f, 0.f, 0.f, 1.f);
+        auto proj = camera.GetProjectionMatrix();
+        auto viewProj = view * proj;
+
+        constantBuffer.data.mat = DirectX::XMMatrixTranspose(viewProj);
+        constantBuffer.ApplyChanges();
+        deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
+
+        deviceContext->PSSetShaderResources(0, 1, skybox.cubeSRV.GetAddressOf());
+
+        ID3D11SamplerState *s0 = samplerState.Get();
+        deviceContext->PSSetSamplers(0, 1, &s0);
+
+        UINT stride = sizeof(SkyVertex);
+        UINT offset = 0;
+        deviceContext->IASetVertexBuffers(0, 1, skybox.vb.GetAddressOf(), &stride, &offset);
+        deviceContext->IASetIndexBuffer(skybox.ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+        deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+        deviceContext->DrawIndexed(36, 0, 0);
+    }
+}
+
+
+void Graphics::RenderMain(RenderMode mode) {
+    auto &lightCB = shadowMap.LightVPCB().data.mat;
+
+    shadowSettingsBuffer.data.lightViewProj = lightCB;
+    shadowSettingsBuffer.data.shadowTexelSize = {1.0f / shadowMap.GetSize(), 1.0f / shadowMap.GetSize()};
+    shadowSettingsBuffer.ApplyChanges();
+    deviceContext->PSSetConstantBuffers(2, 1, shadowSettingsBuffer.GetAddressOf());
 
     lights.uploadAndBind(deviceContext.Get());
+    auto &FrameCB = lights.GetBuffer();
+    FrameCB.data.cameraPosition = camera.GetPositionFloat3();
+
+    FrameCB.ApplyChanges();
+
+    deviceContext->PSSetConstantBuffers(0, 1, FrameCB.GetAddressOf());
+
+    deviceContext->RSSetState(rasterizerState.Get());
+
+    ID3D11ShaderResourceView *srv = shadowMap.GetSRV();
+    deviceContext->PSSetShaderResources(1, 1, &srv);
+
+    ID3D11SamplerState *samplers[3] = {samplerState.Get(), shadowMap.GetShadowSampler(), shadowCmpSmp.Get()};
+    deviceContext->PSSetSamplers(0, 3, samplers);
+
+    const auto VP = camera.GetViewMatrix() * camera.GetProjectionMatrix();
+    constantBuffer.data.mat = XMMatrixTranspose(VP); // remove Transpose if row_major in HLSL
+    constantBuffer.ApplyChanges();
+    deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
+
+    // Opaque
+    deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
+    deviceContext->OMSetBlendState(nullptr, NULL, 0xFFFFFFFF);
+
+    geometry.Render(RenderMode::NonInstanced, program_not_inst);
+
+    // Emissive
+    geometry.Render(RenderMode::NonInstanced, program_emissive, true,
+                    [](const Material &m) { return m.hasEmissive(); });
+
+    // Transparent
+    deviceContext->OMSetDepthStencilState(depthStencilStateNoWrite.Get(), 0);
+    deviceContext->OMSetBlendState(alphaBlendState.Get(), NULL, 0xFFFFFFFF);
+
+    deviceContext->RSSetState(rasterizerStateCullNone.Get());
+
+    geometry.RenderTransparent(camera.GetPositionFloat3(), program_not_inst);
+}
+
+
+void Graphics::RenderShadow() {
+    DirectionalLight &dirLight = lights.directional;
+    dirLight.CalcViewProj();
+
+    const auto LightVP = dirLight.GetViewProjectionMatrix();
+
+    shadowMap.SetLightVP(LightVP);
+    shadowMap.Begin();
+
+    geometry.Render(RenderMode::NonInstanced, program_shadow, false);
+
+    shadowMap.End(renderTargetView.Get(), depthStencilView.Get(), mainViewPort);
+}
+
+
+void Graphics::RenderFrame(RenderMode mode) {
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+
+    ImGui::Begin("Test");
+    ImGui::Text("Simple Configurations.");
+
+    ImGui::DragFloat3("Translation X/Y/Z", ui.translationOffset, 0.1f, -50.f, 50.f);
+    ImGui::DragFloat("Spotlight Strength", &ui.lightStrength, 0.1f, 0.0f, 3.0f);
+
+    static const char *shadowItems[] = {
+        "0: No PCF, No Comparison Sampler",
+        "1: Comparison Sampler",
+        "2: PCF",
+        "3: PCF, Comparison Sampler"
+    };
+
+    ImGui::Combo("Shadow Mode", &ui.shadowMode, shadowItems, IM_ARRAYSIZE(shadowItems));
+    ImGui::DragFloat("Shadow Bias", &ui.shadowBias, 0.001f, 0.00001f, 1.0f);
+
+    ImGui::End();
+
+    girlie.SetPosition(ui.translationOffset[0], ui.translationOffset[1], ui.translationOffset[2]);
+    lights.spots[spotLight].strength = ui.lightStrength;
+    shadowSettingsBuffer.data.DepthBias = ui.shadowBias;
+    shadowSettingsBuffer.data.ShadowMode = ui.shadowMode;
+
+    geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
+    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
+
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
     deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
-    deviceContext->RSSetState(rasterizerState.Get());
-    deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
-    deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+    RenderSkybox();
+    RenderShadow();
+    RenderMain(mode);
 
-    const auto VP = camera.GetViewMatrix() * camera.GetProjectionMatrix();
+    ImGui::Render();
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
-    constantBuffer.data.mat = XMMatrixTranspose(VP); // remove Transpose if row_major in HLSL
-    constantBuffer.ApplyChanges();
-    deviceContext->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
+    RenderFPS();
 
-    geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
-    geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
-
-    geometry.RenderAll();
     swapchain->Present(0, NULL);
 }
 
@@ -136,6 +275,32 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         hr = device->CreateDepthStencilState(&depthstencildesc, depthStencilState.GetAddressOf());
         COM_ERROR_IF_FAILED(hr, "Failed to create depth stencil state.");
 
+        D3D11_DEPTH_STENCIL_DESC depthTransparentDesc = depthstencildesc;
+        depthTransparentDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+
+        hr = device->CreateDepthStencilState(&depthTransparentDesc,
+                                             depthStencilStateNoWrite.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create transparent depth stencil state.");
+
+        D3D11_BLEND_DESC bd = {};
+        bd.AlphaToCoverageEnable = FALSE;
+        bd.IndependentBlendEnable = FALSE;
+
+        auto &rt0 = bd.RenderTarget[0];
+        rt0.BlendEnable = TRUE;
+        rt0.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+
+        rt0.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+        rt0.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+        rt0.BlendOp = D3D11_BLEND_OP_ADD;
+
+        rt0.SrcBlendAlpha = D3D11_BLEND_ONE;
+        rt0.DestBlendAlpha = D3D11_BLEND_ZERO;
+        rt0.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+
+        hr = device->CreateBlendState(&bd, alphaBlendState.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create alpha blend state.");
+
         //Create the Viewport
         D3D11_VIEWPORT viewport = {};
 
@@ -154,8 +319,13 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
 
         rasterizerDesc.FillMode = D3D11_FILL_SOLID;
         rasterizerDesc.CullMode = D3D11_CULL_BACK; // D3D11_CULL_NONE render back or front of a tri
+        // rasterizerDesc.DepthClipEnable = TRUE;
         // rasterizerDesc.FrontCounterClockwise = TRUE; counter-clockwise triangle drawing
         hr = device->CreateRasterizerState(&rasterizerDesc, rasterizerState.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create rasterizer state.");
+
+        rasterizerDesc.CullMode = D3D11_CULL_NONE;
+        hr = device->CreateRasterizerState(&rasterizerDesc, rasterizerStateCullNone.GetAddressOf());
         COM_ERROR_IF_FAILED(hr, "Failed to create rasterizer state.");
 
         //Create sampler description for sampler state
@@ -169,6 +339,33 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
         hr = device->CreateSamplerState(&sampDesc, samplerState.GetAddressOf()); //Create sampler state
         COM_ERROR_IF_FAILED(hr, "Failed to create sampler state.");
+
+
+        spriteBatch = std::make_unique<DX::SpriteBatch>(deviceContext.Get());
+        spriteFont = std::make_unique<DX::SpriteFont>(device.Get(), L"../Data/Fonts/comic_sans_ms_16.spritefont");
+
+
+        // Shadow Initialization
+        {
+            D3D11_VIEWPORT vp{};
+            UINT n = 1;
+            deviceContext->RSGetViewports(&n, &vp);
+            mainViewPort = vp;
+        }
+
+        if (!shadowMap.Initialize(device.Get(), deviceContext.Get(), 4096)) {
+            ErrorLogger::Log("Failed to initialize shadow map.");
+            return false;
+        }
+
+        D3D11_SAMPLER_DESC csd = {};
+        csd.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_MIP_LINEAR;
+        csd.AddressU = csd.AddressV = csd.AddressW = D3D11_TEXTURE_ADDRESS_BORDER;
+        csd.ComparisonFunc = D3D11_COMPARISON_LESS_EQUAL;
+        csd.BorderColor[0] = csd.BorderColor[1] = csd.BorderColor[2] = csd.BorderColor[3] = 1.0f;
+        hr = device->CreateSamplerState(&csd, &shadowCmpSmp);
+        COM_ERROR_IF_FAILED(hr, "Failed to create comparison sampler state.");
+
 
         return true;
     } catch (COMException &exception) {
@@ -259,9 +456,47 @@ bool Graphics::InitializeShaders() {
     program_not_inst.ps = pixelshader_light.GetShader();
     program_not_inst.il = vertexshader_not_inst.GetInputLayout();
 
+
     program_emissive.vs = vertexshader_not_inst.GetShader();
     program_emissive.ps = pixelshader_emissive.GetShader();
     program_emissive.il = vertexshader_not_inst.GetInputLayout();
+
+    D3D11_INPUT_ELEMENT_DESC layoutShadowNotInst[] = {
+        {
+            "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        }
+    };
+
+    numElements = ARRAYSIZE(layoutShadowNotInst);
+
+    if (!vs_shadow_not_inst.Initialize(device, L"../shaders_bin/vs_shadow_not_inst.cso", layoutShadowNotInst,
+                                       numElements))
+        return false;
+
+    program_shadow.il = vs_shadow_not_inst.GetInputLayout();
+    program_shadow.vs = vs_shadow_not_inst.GetShader();
+
+    // Skybox
+    D3D11_INPUT_ELEMENT_DESC skyLayout[] = {
+        {
+            "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT,
+            0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0
+        }
+    };
+
+    numElements = ARRAYSIZE(skyLayout);
+
+    if (!skyVS.Initialize(device, L"../shaders_bin/vs_sky.cso", skyLayout, numElements))
+        return false;
+
+    if (!skyPS.Initialize(device, L"../shaders_bin/ps_sky.cso"))
+        return false;
+
+    program_sky.vs = skyVS.GetShader();
+    program_sky.ps = skyPS.GetShader();
+    program_sky.il = skyVS.GetInputLayout();
+
 
     return true;
 }
@@ -271,8 +506,8 @@ bool Graphics::InitializeScene() {
         HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
         COM_ERROR_IF_FAILED(hr, "Failed to initialize constant buffer.");
 
-        hr = cameraPositionBuffer.Initialize(device.Get(), deviceContext.Get());
-        COM_ERROR_IF_FAILED(hr, "Failed to initialize camera position buffer.");
+        hr = shadowSettingsBuffer.Initialize(device.Get(), deviceContext.Get());
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize shadow settings buffer.");
 
         geometry.Initialize(device.Get(), deviceContext.Get());
 
@@ -280,7 +515,7 @@ bool Graphics::InitializeScene() {
         COM_ERROR_IF_FAILED(hr, "Failed to initialize light buffer.");
 
         lights.ambientColor = {1.0f, 1.0f, 1.0f};
-        lights.ambientStrength = 0.06f;
+        lights.ambientStrength = 0.16f;
         lights.shininess = 128;
         lights.specularColor = {1.0f, 1.0f, 1.0f};
 
@@ -288,8 +523,8 @@ bool Graphics::InitializeScene() {
 
         d.enabled = true;
         d.color = {1.0f, 0.97f, 0.90f};
-        d.strength = 0.3f;
-        d.direction = {0.0f, -1.0f, 1.0f};
+        d.strength = 0.4f;
+        d.direction = {-0.5f, -1.0f, 1.0f};
 
         lights.directional = d;
 
@@ -309,7 +544,7 @@ bool Graphics::InitializeScene() {
         p.SetPosition(-4.0f, 25.0f, 47.0f);
         p.SetScale(0.01f, 0.01f, 0.01f);
 
-        sphereKeysBlue = geometry.RegisterModel(p.GetModel(), &program_emissive);
+        sphereKeysBlue = geometry.RegisterModel(p.GetModel());
         for (auto &k: sphereKeysBlue) {
             k.material->emissiveColor = {0.0f, 0.0f, 1.0f};
             k.material->emissiveStrength = 1.2f;
@@ -332,7 +567,7 @@ bool Graphics::InitializeScene() {
         p1.SetPosition(4.0f, 25.0f, 47.0f);
         p1.SetScale(0.01f, 0.01f, 0.01f);
 
-        sphereKeysRed = geometry.RegisterModel(p1.GetModel(), &program_emissive);
+        sphereKeysRed = geometry.RegisterModel(p1.GetModel());
 
         for (auto &k: sphereKeysRed) {
             k.material->emissiveColor = {1.0f, 0.0f, 0.0f};
@@ -365,7 +600,7 @@ bool Graphics::InitializeScene() {
         s.SetRotation(DX::XM_PIDIV2, 0.0f, 0.0f);
         s.SetPosition(5.0f, 3.0f, 12.0f);
 
-        spotLightKeys = geometry.RegisterModel(s.GetModel(), &program_not_inst);
+        spotLightKeys = geometry.RegisterModel(s.GetModel());
 
         spotLight = lights.spots.size();
         lights.spots.emplace_back(std::move(s));
@@ -381,7 +616,7 @@ bool Graphics::InitializeScene() {
         s1.SetPosition(-5.0f, 3.0f, 12.0f);
         s1.color = {0.0f, 1.0f, 0.0f};
 
-        sphereKeysGreen = geometry.RegisterModel(s1.GetModel(), &program_emissive);
+        sphereKeysGreen = geometry.RegisterModel(s1.GetModel());
         spotLightGreen = lights.spots.size();
         lights.spots.emplace_back(std::move(s1));
 
@@ -403,7 +638,7 @@ bool Graphics::InitializeScene() {
         cube.SetScale(0.5f, 0.5f, 0.5f);
 
 
-        cubeKeys = geometry.RegisterModel(cube.GetModel(), &program_inst);
+        cubeKeys = geometry.RegisterModel(cube.GetModel());
 
         filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
 
@@ -412,7 +647,7 @@ bool Graphics::InitializeScene() {
             return false;
         }
 
-        amogusKeys = geometry.RegisterModel(amogus.GetModel(), &program_inst);
+        amogusKeys = geometry.RegisterModel(amogus.GetModel());
 
         amogus.SetPosition(0.0f, 0.0f, 40.0f);
 
@@ -425,7 +660,7 @@ bool Graphics::InitializeScene() {
         }
 
 
-        girlieKeys = geometry.RegisterModel(girlie.GetModel(), &program_not_inst);
+        girlieKeys = geometry.RegisterModel(girlie.GetModel());
 
         girlie.SetPosition(0.0f, 5.0f, 50.0f);
         girlie.SetScale(0.2f, 0.2f, 0.2f);
@@ -441,14 +676,14 @@ bool Graphics::InitializeScene() {
         MeshCPU planeMesh = ProceduralMesh::Plane(400.0f, 400.0f,
                                                   40.0f, 40.0f);
 
-        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get(), &program_not_inst);
+        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get());
 
         camera.SetPosition(0.0f, 5.0f, -5.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
                                    1000.0f);
 
-        geometry.submitGridStatic(RenderMode::Instanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
-        geometry.submitGridStatic(RenderMode::Instanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
+        geometry.submitGridStatic(RenderMode::NonInstanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
+        geometry.submitGridStatic(RenderMode::NonInstanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
 
         geometry.submitGridStatic(RenderMode::NonInstanced, lights.points[pointLightBlue], sphereKeysBlue, 1, 1, 0.0f,
                                   0.0f);
@@ -462,6 +697,98 @@ bool Graphics::InitializeScene() {
         DirectX::XMStoreFloat4x4(&WT,
                                  DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -0.001f, 0.0f)));
         geometry.AddStatic(RenderMode::NonInstanced, groundKey, WT);
+
+
+        filePath = "../Data/Objects/square/square.obj";
+
+        if (!square_red.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        square_red.GetModelNotConst().SetSolidDiffuseColor(Color(255, 0, 0));
+
+        square_red.SetPosition(0.0f, 5.0f, 7.0f);
+
+        square_red_key = geometry.RegisterModel(square_red.GetModel());
+        geometry.submitSingle(square_red_key, square_red);
+
+        if (!square_green.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+        square_green.GetModelNotConst().SetSolidDiffuseColor(Color(0, 255, 0));
+
+        square_green_key = geometry.RegisterModel(square_green.GetModel());
+
+        square_green.SetPosition(0.0f, 5.0f, 7.3f);
+        geometry.submitSingle(square_green_key, square_green);
+
+        if (!square_blue.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+        square_blue.GetModelNotConst().SetSolidDiffuseColor(Color(0, 0, 255));
+
+        square_blue_key = geometry.RegisterModel(square_blue.GetModel());
+
+        square_blue.SetPosition(0.0f, 5.0f, 7.5f);
+        geometry.submitSingle(square_blue_key, square_blue);
+
+
+        std::wstring skyFiles[6] = {
+            L"../Data/skybox/autumn/px.png", // +X
+            L"../Data/skybox/autumn/nx.png", // -X
+            L"../Data/skybox/autumn/py.png", // +Y
+            L"../Data/skybox/autumn/ny.png", // -Y
+            L"../Data/skybox/autumn/pz.png", // +Z
+            L"../Data/skybox/autumn/nz.png" // -Z
+        };
+
+        if (!skybox.Initialize(device.Get(), deviceContext.Get(), skyFiles)) {
+            ErrorLogger::Log("Failed to initialize skybox.");
+            return false;
+        }
+
+        filePath = "../Data/Objects/argenti/untitledV5.fbx";
+        if (!argenti.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        argentiKeys = geometry.RegisterModel(argenti.GetModel());
+
+        argenti.SetPosition(0.0f, 0.0f, 10.0f);
+        argenti.SetScale(1.5f, 1.5f, 1.5f);
+        geometry.submitSingle(argentiKeys, argenti);
+
+        filePath = "../Data/Objects/bocchi/02.fbx";
+        if (!bocchi.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        bocchiKeys = geometry.RegisterModel(bocchi.GetModel());
+
+        bocchi.SetPosition(4.0f, 0.0f, 10.0f);
+        // bocchi.SetScale(1.5f, 1.5f, 1.5f);
+        // geometry.submitSingle(bocchiKeys, bocchi);
+
+        filePath = "../Data/Objects/maomao/MaoMao_SketchFab_001.fbx";
+        if (!maomao.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        maomaoKeys = geometry.RegisterModel(maomao.GetModel());
+
+        maomao.SetPosition(4.0f, 0.0f, 10.0f);
+        // // maomao.SetScale(1.5f, 1.5f, 1.5f);
+        // geometry.submitSingle(maomaoKeys, maomao);
+
+
+
+
 
         return true;
     } catch (COMException &exception) {

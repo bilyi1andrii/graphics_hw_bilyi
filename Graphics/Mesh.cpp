@@ -2,10 +2,11 @@
 
 
 Mesh::Mesh(ID3D11Device *device, ID3D11DeviceContext *in_deviceContext, std::vector<Vertex> &vertices,
-           std::vector<DWORD> &indices, std::vector<Texture> &in_textures, const DX::XMMATRIX &in_transformMatrix) {
+           std::vector<DWORD> &indices, std::vector<Texture> &in_textures, const DX::XMMATRIX &in_transformMatrix, const float op) {
     deviceContext = in_deviceContext;
     textures = in_textures;
     transformMatrix = in_transformMatrix;
+    opacity = op;
 
     HRESULT hr = vertexbuffer.Initialize(device, vertices.data(), vertices.size());
     COM_ERROR_IF_FAILED(hr, "Failed to initialize vertex buffer for mesh.");
@@ -20,6 +21,7 @@ Mesh::Mesh(const Mesh &mesh) {
     vertexbuffer = mesh.vertexbuffer;
     textures = mesh.textures;
     transformMatrix = mesh.transformMatrix;
+    opacity = mesh.opacity;
 }
 
 void Mesh::SetSingleDiffuseTexture(const Texture &texture) {

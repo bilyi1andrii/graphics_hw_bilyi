@@ -1,6 +1,11 @@
 #define MAX_POINT_LIGHTS 8
 #define MAX_SPOT_LIGHTS 4
 
+static const uint SHADOW_BASIC = 0; // no PCF, no comparison sampler
+static const uint SHADOW_CMP = 1; // comparison sampler, no pcf
+static const uint SHADOW_PCF_SW = 2; // software PCF
+static const uint SHADOW_PCF_HW = 3; // PCF + comparison sampler
+
 struct PS_IN
 {
     float4 pos : SV_POSITION;
@@ -36,41 +41,53 @@ cbuffer CB_Frame : register(b0)
 {
     float3 ambientColor;
     float ambientStrength;
+
     uint pointLightCount;
     uint spotLightCount;
     float shininess;
     float pad_frame0;
+
     float3 specularColor;
     float pad_frame1;
-}
 
-cbuffer CB_DirectionalLight : register(b1)
-{
     float3 dirDirection;
     float dirStrength;
+
     float3 dirColor;
-    float pad0;
-}
+    float pad_frame2;
 
-cbuffer CB_PointLights : register(b2)
-{
     PointLight pointLights[MAX_POINT_LIGHTS];
-}
 
-cbuffer CB_SpotLights : register(b3)
-{
     SpotLight spotLights[MAX_SPOT_LIGHTS];
-}
 
-cbuffer CB_CameraPosition : register(b4)
-{
     float3 cameraPos;
-    float camera_pad;
 }
 
+
+cbuffer CB_Material : register(b1)
+{
+    float3 emissiveColor;
+    float emissiveStrength;
+    float materialOpacity;
+}
+
+
+cbuffer CB_Shadow : register(b2)
+{
+    uint ShadowMode;
+    float DepthBias;
+    float2 shadowTexelSize;
+
+    float4x4 lightViewProj;
+}
 
 Texture2D objTexture : register(t0);
 SamplerState objSamplerState : register(s0);
+
+Texture2D ShadowMap : register(t1);
+SamplerState shadowSamplerState : register(s1);
+
+SamplerComparisonState ShadowCmpSmp : register(s2);
 
 
 float3 CalcDirectional(float3 N, float3 VD)
@@ -128,29 +145,110 @@ float3 CalcSpot(SpotLight L, float3 N, float3 WP, float3 VD)
 }
 
 
+float ShadowCompareRaw(float2 uv, float refDepth)
+{
+    float mapDepth = ShadowMap.SampleLevel(shadowSamplerState, uv, 0.0f);
+    return (refDepth <= mapDepth) ? 1.0f : 0.0f;
+}
+
+float PCF_SW_Box(float2 uv, float refDepth, int radiusPx)
+{
+    float sum = 0.0f;
+    int taps = 0;
+    for (int dy = -radiusPx; dy <= radiusPx; ++dy)
+    {
+        for (int dx = -radiusPx; dx <= radiusPx; ++dx)
+        {
+            float2 duv = float2(dx, dy) * shadowTexelSize;
+            sum += ShadowCompareRaw(uv + duv, refDepth);
+            ++taps;
+        }
+    }
+    return sum / taps;
+}
+
+float PCF_HW_Box(float2 uv, float refDepth, int radiusPx)
+{
+    float sum = 0.0f;
+    int taps = 0;
+    for (int dy = -radiusPx; dy <= radiusPx; ++dy)
+    {
+        for (int dx = -radiusPx; dx <= radiusPx; ++dx)
+        {
+            float2 duv = float2(dx, dy) * shadowTexelSize;
+            sum += ShadowMap.SampleCmpLevelZero(ShadowCmpSmp, uv + duv, refDepth);
+            ++taps;
+        }
+    }
+    return sum / taps;
+}
+
+float ShadowDirectional(float3 worldPos, float3 N)
+{
+    float4 lightClip = mul(float4(worldPos, 1.0f), lightViewProj);
+    float3 lightNDC = lightClip.xyz / lightClip.w;
+
+    float2 uv = lightNDC.xy * float2(0.5, -0.5) + float2(0.5, 0.5);
+
+    if (lightNDC.x < -1.0f || lightNDC.x > 1.0f ||
+        lightNDC.y < -1.0f || lightNDC.y > 1.0f ||
+        lightNDC.z < 0.0f || lightNDC.z > 1.0f)
+    {
+        return 1.0f;
+    }
+
+    float3 l = normalize(dirDirection);
+    float cmpDepth = lightNDC.z - DepthBias;
+
+    if (ShadowMode == SHADOW_BASIC)
+    {
+        return ShadowCompareRaw(uv, cmpDepth);
+    }
+    else if (ShadowMode == SHADOW_CMP)
+    {
+        return ShadowMap.SampleCmpLevelZero(ShadowCmpSmp, uv, cmpDepth);
+    }
+    else if (ShadowMode == SHADOW_PCF_SW)
+    {
+        return PCF_SW_Box(uv, cmpDepth, 1);
+    }
+    else // SHADOW_PCF_HW
+    {
+        return PCF_HW_Box(uv, cmpDepth, 1);
+    }
+
+
+
+}
 
 float4 main(PS_IN input) : SV_TARGET
 {
-    float3 sampleColor = objTexture.Sample(objSamplerState, input.uv);
+    float4 tex = objTexture.Sample(objSamplerState, input.uv);
+
+    float3 sampleColor = tex.rgb;
+
+    float3 N = normalize(input.inNormal);
+    float3 V = normalize(cameraPos - input.inWorldPos);
+
     float3 lighting = ambientColor * ambientStrength;
 
-    float3 viewDir = normalize(cameraPos - input.inWorldPos);
+    float shadow = ShadowDirectional(input.inWorldPos, N);
 
-    lighting += CalcDirectional(input.inNormal, viewDir);
+    lighting += shadow * CalcDirectional(N, V);
 
     for (uint j = 0; j < pointLightCount && j < MAX_POINT_LIGHTS; j++)
     {
-        lighting += CalcPoint(pointLights[j], input.inNormal, input.inWorldPos, viewDir);
+        lighting += CalcPoint(pointLights[j], N, input.inWorldPos, V);
     }
 
     for (uint k = 0; k < spotLightCount && k < MAX_SPOT_LIGHTS; k++)
     {
-        lighting += CalcSpot(spotLights[k], input.inNormal, input.inWorldPos, viewDir);
+        lighting += CalcSpot(spotLights[k], N, input.inWorldPos, V);
     }
 
 
     float3 finalColor = sampleColor * lighting;
 
-    return float4(finalColor, 1.0);
+    return float4(finalColor, materialOpacity);
 
 }

@@ -105,7 +105,10 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &
     std::vector<Texture> diffuseTextures = LoadMaterialTextures(material, aiTextureType::aiTextureType_DIFFUSE, scene);
     textures.insert(textures.end(), diffuseTextures.begin(), diffuseTextures.end());
 
-    return Mesh{device, deviceContext, vertices, indices, textures, transformMatrix};
+    float opacity = 1.0f;
+    material->Get(AI_MATKEY_OPACITY, opacity);
+
+    return Mesh{device, deviceContext, vertices, indices, textures, transformMatrix, opacity};
 }
 
 
