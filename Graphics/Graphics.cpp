@@ -108,6 +108,7 @@ void Graphics::RenderMain(RenderMode mode) {
     deviceContext->OMSetBlendState(nullptr, NULL, 0xFFFFFFFF);
 
     geometry.Render(RenderMode::NonInstanced, program_not_inst);
+    geometry.Render(RenderMode::Instanced, program_inst);
 
     // Emissive
     geometry.Render(RenderMode::NonInstanced, program_emissive, true,
@@ -133,6 +134,7 @@ void Graphics::RenderShadow() {
     shadowMap.Begin();
 
     geometry.Render(RenderMode::NonInstanced, program_shadow, false);
+    geometry.Render(RenderMode::Instanced, program_shadow_inst, false);
 
     shadowMap.End(renderTargetView.Get(), depthStencilView.Get(), mainViewPort);
 }
@@ -497,6 +499,40 @@ bool Graphics::InitializeShaders() {
     program_sky.ps = skyPS.GetShader();
     program_sky.il = skyVS.GetInputLayout();
 
+    D3D11_INPUT_ELEMENT_DESC layoutShadowInst[] =
+    {
+        {
+            "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
+        {
+            "INSTANCEWORLD", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 0,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+        {
+            "INSTANCEWORLD", 1, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 16,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+        {
+            "INSTANCEWORLD", 2, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 32,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+        {
+            "INSTANCEWORLD", 3, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 48,
+            D3D11_INPUT_PER_INSTANCE_DATA, 1
+        },
+
+    };
+
+    numElements = ARRAYSIZE(layoutShadowInst);
+
+    if (!vs_shadow_inst.Initialize(device, L"../shaders_bin/vs_shadow_inst.cso", layoutShadowInst, numElements))
+        return false;
+
+    program_shadow_inst.vs = vs_shadow_inst.GetShader();
+    program_shadow_inst.il = vs_shadow_inst.GetInputLayout();
+    program_shadow_inst.ps = nullptr;
+
 
     return true;
 }
@@ -669,7 +705,7 @@ bool Graphics::InitializeScene() {
         Microsoft::WRL::ComPtr<ID3D11Resource> texRes;
         hr = DirectX::CreateWICTextureFromFile(
             device.Get(), deviceContext.Get(),
-            L"../Data/Textures/close-up-marble-textured-tiles.jpg",
+            L"../Data/Textures/wood.png",
             texRes.GetAddressOf(), groundSRV.GetAddressOf());
 
         COM_ERROR_IF_FAILED(hr, "Failed to load plane texture");
@@ -682,8 +718,8 @@ bool Graphics::InitializeScene() {
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
                                    1000.0f);
 
-        geometry.submitGridStatic(RenderMode::NonInstanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
-        geometry.submitGridStatic(RenderMode::NonInstanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
+        geometry.submitGridStatic(RenderMode::Instanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
+        geometry.submitGridStatic(RenderMode::Instanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
 
         geometry.submitGridStatic(RenderMode::NonInstanced, lights.points[pointLightBlue], sphereKeysBlue, 1, 1, 0.0f,
                                   0.0f);
@@ -762,19 +798,19 @@ bool Graphics::InitializeScene() {
         argenti.SetScale(1.5f, 1.5f, 1.5f);
         geometry.submitSingle(argentiKeys, argenti);
 
-        filePath = "../Data/Objects/bocchi/02.fbx";
-        if (!bocchi.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+        filePath = "../Data/Objects/miside/MitaSideGirl.fbx";
+        if (!miside.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
         }
 
-        bocchiKeys = geometry.RegisterModel(bocchi.GetModel());
+        misideKeys = geometry.RegisterModel(miside.GetModel());
 
-        bocchi.SetPosition(4.0f, 0.0f, 10.0f);
-        // bocchi.SetScale(1.5f, 1.5f, 1.5f);
-        // geometry.submitSingle(bocchiKeys, bocchi);
+        miside.SetPosition(-4.0f, 0.0f, 10.0f);
+        miside.SetScale(1.5f, 1.5f, 1.5f);
+        geometry.submitSingle(misideKeys, miside);
 
-        filePath = "../Data/Objects/maomao/MaoMao_SketchFab_001.fbx";
+        filePath = "../Data/Objects/maomao/MaoMao.obj";
         if (!maomao.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
@@ -783,8 +819,8 @@ bool Graphics::InitializeScene() {
         maomaoKeys = geometry.RegisterModel(maomao.GetModel());
 
         maomao.SetPosition(4.0f, 0.0f, 10.0f);
-        // // maomao.SetScale(1.5f, 1.5f, 1.5f);
-        // geometry.submitSingle(maomaoKeys, maomao);
+        maomao.SetScale(1.5f, 1.5f, 1.5f);
+        geometry.submitSingle(maomaoKeys, maomao);
 
 
 

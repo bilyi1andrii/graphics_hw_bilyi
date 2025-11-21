@@ -44,7 +44,7 @@ public:
     GameObject amogus;
     GameObject girlie;
     GameObject argenti;
-    GameObject bocchi;
+    GameObject miside;
     GameObject maomao;
 
 private:
@@ -66,6 +66,7 @@ private:
     VertexShader vertexshader_inst;
     VertexShader vertexshader_not_inst;
     VertexShader vs_shadow_not_inst;
+    VertexShader vs_shadow_inst;
 
     PixelShader pixelshader_light;
     PixelShader pixelshader_nolight;
@@ -75,6 +76,7 @@ private:
     Program program_not_inst;
     Program program_emissive;
     Program program_shadow;
+    Program program_shadow_inst;
 
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
     ConstantBuffer<CB_PS_Shadow> shadowSettingsBuffer;
@@ -104,7 +106,7 @@ private:
     std::vector<BatchKey> spotLightKeys;
 
     std::vector<BatchKey> argentiKeys;
-    std::vector<BatchKey> bocchiKeys;
+    std::vector<BatchKey> misideKeys;
     std::vector<BatchKey> maomaoKeys;
 
     BatchKey groundKey{};
