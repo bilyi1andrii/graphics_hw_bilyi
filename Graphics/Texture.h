@@ -20,22 +20,11 @@ class Texture {
 public:
     Texture() = default;
 
-    Texture(ID3D11Device *device, const Color &color, aiTextureType type);
-
-    Texture(ID3D11Device *device, const Color *colorData, UINT width, UINT height, aiTextureType type);
-
-    Texture(ID3D11Device *device, const std::string &filePath, aiTextureType type);
-
-    Texture(ID3D11Device *device, const uint8_t *pData, size_t size, aiTextureType type);
-
-
     Texture(ID3D11Device* device,
-                 ID3D11DeviceContext* deviceContext,
                  const Color& color,
                  aiTextureType in_type);
 
     Texture(ID3D11Device* device,
-                 ID3D11DeviceContext* deviceContext,
                  const Color* colorData,
                  UINT width, UINT height,
                  aiTextureType in_type);
@@ -56,18 +45,12 @@ public:
     ID3D11ShaderResourceView **GetTextureResourceViewAddress();
 
 private:
-    void Initialize1x1ColorTexture(ID3D11Device *device, const Color &colorData, aiTextureType type);
-
-    void InitializeColorTexture(ID3D11Device *device, const Color *colorData, UINT width, UINT height,
-                                aiTextureType type);
 
     void Initialize1x1ColorTexture(ID3D11Device* device,
-                                        ID3D11DeviceContext* deviceContext,
                                         const Color& colorData,
                                         aiTextureType in_type);
 
     void InitializeColorTexture(ID3D11Device* device,
-                                     ID3D11DeviceContext* /*deviceContext*/,
                                      const Color* colorData,
                                      UINT width, UINT height,
                                      aiTextureType in_type);

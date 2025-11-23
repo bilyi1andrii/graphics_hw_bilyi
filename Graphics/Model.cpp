@@ -35,7 +35,7 @@ void Model::Draw(const DX::XMMATRIX &worldMatrix, const DX::XMMATRIX &viewProjec
 
 const std::vector<Mesh> &Model::Meshes() const { return meshes; }
 
-void Model::SetSolidDiffuseColor(Color c) {
+void Model::SetSolidDiffuseColor(const Color& c) {
     for (auto &m: meshes) {
         m.SetSingleDiffuseTexture(Texture(device, c, aiTextureType_DIFFUSE));
     }
@@ -163,7 +163,7 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
                     materialTextures.emplace_back(device, Colors::UnloadedTextureColor, in_textureType);
                     return materialTextures;
                 }
-                materialTextures.emplace_back(device, deviceContext,
+                materialTextures.emplace_back(device,
                                               Color(aiColor.r * 255, aiColor.g * 255, aiColor.b * 255),
                                               in_textureType);
                 return materialTextures;
@@ -209,8 +209,8 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
         }
     }
     if (materialTextures.empty()) {
-        materialTextures.emplace_back(device, deviceContext, Colors::UnhandledTextureColor,
-                                      aiTextureType::aiTextureType_DIFFUSE);
+        materialTextures.emplace_back(device, Colors::UnhandledTextureColor,
+                                      aiTextureType_DIFFUSE);
     }
     return materialTextures;
 }
