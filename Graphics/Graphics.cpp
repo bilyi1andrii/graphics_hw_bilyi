@@ -718,7 +718,7 @@ bool Graphics::InitializeScene() {
         s.outerCos = cosf(DirectX::XMConvertToRadians(outerDeg));
         s.innerCos = std::max(s.innerCos, s.outerCos);
 
-        filePath = "../Data/Objects/lightbulb/textures/flashlight.fbx";
+        filePath = "../Data/Objects/flashlight/flashlight.obj";
         if (!s.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
@@ -925,6 +925,21 @@ bool Graphics::InitializeScene() {
 
         christmasSphere.SetPosition(10.0f, 0.0f, 10.0f);
         geometry.submitSingle(christmasSphereKeys, christmasSphere);
+
+
+        filePath = "../Data/Objects/digital_camera/#CAM0001_Canon_AT-1.obj";
+
+        if (!digitalCamera.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Model loading failed!");
+            return false;
+        }
+
+        digitalCameraKeys = geometry.RegisterModel(digitalCamera.GetModel());
+
+        digitalCamera.SetPosition(15.0f, 0.0f, 10.0f);
+        digitalCamera.SetScale(8.5f, 8.5f, 8.5f);
+        geometry.submitSingle(digitalCameraKeys, digitalCamera);
+
 
 
 

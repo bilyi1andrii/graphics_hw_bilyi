@@ -50,6 +50,7 @@ public:
     GameObject miside;
     GameObject maomao;
     GameObject christmasSphere;
+    GameObject digitalCamera;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -117,6 +118,7 @@ private:
     std::vector<BatchKey> misideKeys;
     std::vector<BatchKey> maomaoKeys;
     std::vector<BatchKey> christmasSphereKeys;
+    std::vector<BatchKey> digitalCameraKeys;
 
     BatchKey groundKey{};
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
