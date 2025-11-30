@@ -70,6 +70,18 @@ struct CB_PS_Material {
     float opacity = 1.0f;
 };
 
+struct CB_PS_PBRMaterial {
+    DX::XMFLOAT3 albedo;
+    float metallic;
+
+    DX::XMFLOAT3 emissive;
+    float emissiveStrength;
+
+    float roughness;
+    float ao;
+    float opacity;
+};
+
 
 struct CB_PS_Shadow {
     UINT ShadowMode;

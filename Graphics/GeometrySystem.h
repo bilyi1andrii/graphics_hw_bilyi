@@ -34,13 +34,33 @@ struct Program {
     }
 };
 
+enum class ShadingModel : uint32_t {
+    Blinn = 0,
+    PBR = 1,
+    Emissive = 2
+};
+
+
 struct Material {
     std::vector<Texture> textures;
     DX::XMFLOAT3 emissiveColor = {0, 0, 0};
     float emissiveStrength = 0.0f;
     float opacity = 1.0f;
 
+    float metallicFactor = 0.0f; // 0 = dielectric, 1 = metal
+    float roughnessFactor = 0.5f;
+    float aoFactor = 1.0f;
+
+    // ShadingModel shadingModel = ShadingModel::Blinn;
+
     bool hasEmissive() const { return emissiveStrength > 0.0f; }
+
+    const Texture* findTexture(aiTextureType type) const {
+        for (auto& t : textures)
+            if (t.GetType() == type)
+                return &t;
+        return nullptr;
+    }
 };
 
 using MaterialPred = std::function<bool(const Material &)>;
@@ -128,6 +148,7 @@ public:
 
     ConstantBuffer<ObjectCB> objectCB;
     ConstantBuffer<CB_PS_Material> materialCB;
+    ConstantBuffer<CB_PS_PBRMaterial> pbrMaterialCB;
 
 private:
     MeshGpu *makeMesh() {

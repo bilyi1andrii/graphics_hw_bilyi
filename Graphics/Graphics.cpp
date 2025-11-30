@@ -623,6 +623,17 @@ bool Graphics::InitializeShaders() {
     program_tonemap.il = nullptr;
 
 
+    if (!ps_pbr.Initialize(device, L"../shaders_bin/ps_pbr.cso"))
+        return false;
+
+    program_pbr_not_inst.vs = vertexshader_not_inst.GetShader();
+    program_pbr_not_inst.il = vertexshader_not_inst.GetInputLayout();
+    program_pbr_not_inst.ps = ps_pbr.GetShader();
+
+    program_pbr_inst.vs = vertexshader_inst.GetShader();
+    program_pbr_inst.il = vertexshader_inst.GetInputLayout();
+    program_pbr_inst.ps = ps_pbr.GetShader();
+
     return true;
 }
 

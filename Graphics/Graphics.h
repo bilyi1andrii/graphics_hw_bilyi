@@ -79,6 +79,7 @@ private:
     PixelShader pixelshader_nolight;
     PixelShader pixelshader_emissive;
     PixelShader pixelshader_tonemap;
+    PixelShader ps_pbr;
 
     Program program_inst;
     Program program_not_inst;
@@ -86,6 +87,8 @@ private:
     Program program_shadow;
     Program program_shadow_inst;
     Program program_tonemap;
+    Program program_pbr_not_inst;
+    Program program_pbr_inst;
 
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
     ConstantBuffer<CB_PS_Shadow> shadowSettingsBuffer;

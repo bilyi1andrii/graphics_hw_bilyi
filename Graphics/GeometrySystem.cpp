@@ -25,6 +25,9 @@ bool GeometrySystem::Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx) {
 
         hr = materialCB.Initialize(device, deviceContext);
         COM_ERROR_IF_FAILED(hr, "Failed to initialize material CB.");
+
+        hr = pbrMaterialCB.Initialize(device, deviceContext);
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize pbr material CB.");
     } catch (COMException &exception) {
         ErrorLogger::Log(exception);
         return false;

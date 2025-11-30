@@ -123,7 +123,7 @@ Texture::Texture(
 }
 
 
-aiTextureType Texture::GetType() {
+aiTextureType Texture::GetType() const {
     return type;
 }
 

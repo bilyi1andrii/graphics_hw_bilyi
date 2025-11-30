@@ -33,7 +33,7 @@ public:
 
     Texture(ID3D11Device *device, ID3D11DeviceContext *deviceContext, const uint8_t *pData, size_t size, aiTextureType type);
 
-    aiTextureType GetType();
+    aiTextureType GetType() const;
 
     void SetFromSRV(ID3D11ShaderResourceView *srv, aiTextureType in_type = aiTextureType_DIFFUSE) {
         type = in_type;

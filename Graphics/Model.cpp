@@ -103,8 +103,21 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &
 
     std::vector<Texture> textures;
     aiMaterial *material = scene->mMaterials[mesh->mMaterialIndex];
-    std::vector<Texture> diffuseTextures = LoadMaterialTextures(material, aiTextureType::aiTextureType_DIFFUSE, scene);
+
+    std::vector<Texture> diffuseTextures = LoadMaterialTextures(material, aiTextureType_DIFFUSE, scene);
     textures.insert(textures.end(), diffuseTextures.begin(), diffuseTextures.end());
+
+    auto metalTextures = LoadMaterialTextures(material, aiTextureType_METALNESS, scene);
+    textures.insert(textures.end(), metalTextures.begin(), metalTextures.end());
+
+    auto roughTextures = LoadMaterialTextures(material, aiTextureType_DIFFUSE_ROUGHNESS, scene);
+    textures.insert(textures.end(), roughTextures.begin(), roughTextures.end());
+
+    auto aoTextures = LoadMaterialTextures(material, aiTextureType_AMBIENT_OCCLUSION, scene);
+    textures.insert(textures.end(), aoTextures.begin(), aoTextures.end());
+
+    auto normalTextures = LoadMaterialTextures(material, aiTextureType_NORMALS, scene);
+    textures.insert(textures.end(), normalTextures.begin(), normalTextures.end());
 
     float opacity = 1.0f;
     material->Get(AI_MATKEY_OPACITY, opacity);
