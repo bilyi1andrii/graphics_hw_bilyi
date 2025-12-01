@@ -1,7 +1,7 @@
 # Blender 5.0.0 MTL File: '#CAM0001_Canon_AT-1.blend'
 # www.blender.org
 
-newmtl #CAM0001_Textures
+newmtl camera
 Ns 360.000000
 Ka 1.000000 1.000000 1.000000
 Kd 0.800000 0.800000 0.800000
@@ -11,4 +11,4 @@ Ni 1.000000
 d 1.000000
 illum 2
 
-map_Kd albedo.png
+map_Kd camera_bc.png

@@ -145,13 +145,13 @@ void GeometrySystem::Render(RenderMode mode, Program &program, ShadingModel sm) 
                 auto *metallicTex = findTexture(*key.material, aiTextureType_METALNESS);
                 auto *roughTex = findTexture(*key.material, aiTextureType_DIFFUSE_ROUGHNESS);
                 auto *aoTex = findTexture(*key.material, aiTextureType_AMBIENT_OCCLUSION);
-                // auto *normalTex = findTexture(*key.material, aiTextureType_NORMALS);
+                auto *normalTex = findTexture(*key.material, aiTextureType_NORMALS);
 
                 deviceContext->PSSetShaderResources(0, 1, &albedoTex);
                 deviceContext->PSSetShaderResources(2, 1, &metallicTex);
                 deviceContext->PSSetShaderResources(3, 1, &roughTex);
                 deviceContext->PSSetShaderResources(4, 1, &aoTex);
-                // deviceContext->PSSetShaderResources(5, 1, &normalTex);
+                deviceContext->PSSetShaderResources(5, 1, &normalTex);
 
                 pbrMaterialCB.data.metallic = key.material->metallicFactor;
                 pbrMaterialCB.data.roughness = key.material->roughnessFactor;

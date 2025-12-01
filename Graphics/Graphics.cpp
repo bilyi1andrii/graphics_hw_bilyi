@@ -798,7 +798,7 @@ bool Graphics::InitializeScene() {
 
         filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
 
-        if (!amogus.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+        if (!amogus.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
         }
@@ -946,20 +946,22 @@ bool Graphics::InitializeScene() {
 
 
         filePath = "../Data/Objects/christmas/christmas.obj";
-        if (!christmasSphere.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+        if (!christmasSphere.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
         }
 
         christmasSphereKeys = geometry.RegisterModel(christmasSphere.GetModel());
 
+        geometry.assignShadingModel(christmasSphereKeys, ShadingModel::PBR);
+
         christmasSphere.SetPosition(10.0f, 0.0f, 10.0f);
         geometry.submitSingle(christmasSphereKeys, christmasSphere);
 
 
-        filePath = "../Data/Objects/digital_camera/#CAM0001_Canon_AT-1.obj";
+        filePath = "../Data/Objects/digital_camera/camera.obj";
 
-        if (!digitalCamera.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+        if (!digitalCamera.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
         }

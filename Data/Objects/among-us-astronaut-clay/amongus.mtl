@@ -1,6 +1,6 @@
-newmtl Material.000
+newmtl amongus
 Kd 1 1 1
 Ks 0 0 0
 d 1
 illum 2
-map_Kd albedo.png
+map_Kd amongus_bc.png

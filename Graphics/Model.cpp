@@ -1,11 +1,61 @@
 #include "Model.h"
 #include <filesystem>
 
+struct PbrRule {
+    aiTextureType type;
+    std::string suffix;
+};
+
+void AttachPbrTexturesForMaterialByName(
+    aiMaterial *material,
+    const std::string &baseDir,
+    ID3D11Device *device,
+    ID3D11DeviceContext *ctx,
+    std::vector<Texture> &outTextures
+) {
+    aiString matName;
+    if (material->Get(AI_MATKEY_NAME, matName) != AI_SUCCESS)
+        return;
+
+    std::string prefix = matName.C_Str();
+
+    static const char *kExts[] = {".png", ".jpg", ".jpeg"};
+
+    static const std::vector<PbrRule> kPbrRules = {
+        {aiTextureType_METALNESS, "_m"},
+        {aiTextureType_DIFFUSE_ROUGHNESS, "_r"},
+        {aiTextureType_AMBIENT_OCCLUSION, "_ao"},
+        {aiTextureType_NORMALS, "_n"},
+        {aiTextureType_EMISSIVE, "_e"},
+        {aiTextureType_HEIGHT, "_h"},
+        {aiTextureType_OPACITY, "_d"},
+    };
+
+    auto tryAdd = [&](aiTextureType type, const std::string &suffix) {
+        for (auto ext: kExts) {
+            std::string filename = prefix + suffix + ext;
+            std::filesystem::path full = baseDir;
+            full /= filename;
+
+            if (std::filesystem::exists(full)) {
+                outTextures.emplace_back(device, ctx, full.string(), type);
+                return;
+            }
+        }
+    };
+
+    for (const auto &[type, sfx]: kPbrRules) {
+        tryAdd(type, sfx);
+    }
+}
+
+
 bool Model::Initialize(const std::string &filePath, ID3D11Device *in_device, ID3D11DeviceContext *in_deviceContext,
-                       ConstantBuffer<CB_VS_vertexshader> &in_cb_vs_vertexshader) {
+                       ConstantBuffer<CB_VS_vertexshader> &in_cb_vs_vertexshader, bool usePBRTextures) {
     device = in_device;
     deviceContext = in_deviceContext;
     cb_vs_vertexshader = &in_cb_vs_vertexshader;
+    usePBR = usePBRTextures;
 
     try {
         if (!LoadModel(filePath)) {
@@ -108,19 +158,15 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &
     std::vector<Texture> diffuseTextures = LoadMaterialTextures(material, aiTextureType_DIFFUSE, scene);
     textures.insert(textures.end(), diffuseTextures.begin(), diffuseTextures.end());
 
-    std::string baseDir = directory;
-    auto addTexIfExists = [&](const std::string &fname, aiTextureType type) {
-        std::string full = baseDir + "/" + fname;
-        if (std::filesystem::exists(full)) {
-            textures.emplace_back(device, deviceContext, full, type);
-        }
-    };
-
-    addTexIfExists("metal.png", aiTextureType_METALNESS);
-    addTexIfExists("roughness.png", aiTextureType_DIFFUSE_ROUGHNESS);
-    addTexIfExists("ao.png", aiTextureType_AMBIENT_OCCLUSION);
-    addTexIfExists("normal.png", aiTextureType_NORMALS);
-    addTexIfExists("opacity.png", aiTextureType_OPACITY);
+    if (usePBR) {
+        AttachPbrTexturesForMaterialByName(
+            material,
+            directory,
+            device,
+            deviceContext,
+            textures
+        );
+    }
 
     float opacity = 1.0f;
     material->Get(AI_MATKEY_OPACITY, opacity);
