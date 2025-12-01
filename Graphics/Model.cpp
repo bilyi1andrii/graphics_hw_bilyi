@@ -1,4 +1,5 @@
 #include "Model.h"
+#include <filesystem>
 
 bool Model::Initialize(const std::string &filePath, ID3D11Device *in_device, ID3D11DeviceContext *in_deviceContext,
                        ConstantBuffer<CB_VS_vertexshader> &in_cb_vs_vertexshader) {
@@ -35,7 +36,7 @@ void Model::Draw(const DX::XMMATRIX &worldMatrix, const DX::XMMATRIX &viewProjec
 
 const std::vector<Mesh> &Model::Meshes() const { return meshes; }
 
-void Model::SetSolidDiffuseColor(const Color& c) {
+void Model::SetSolidDiffuseColor(const Color &c) {
     for (auto &m: meshes) {
         m.SetSingleDiffuseTexture(Texture(device, c, aiTextureType_DIFFUSE));
     }
@@ -107,17 +108,19 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &
     std::vector<Texture> diffuseTextures = LoadMaterialTextures(material, aiTextureType_DIFFUSE, scene);
     textures.insert(textures.end(), diffuseTextures.begin(), diffuseTextures.end());
 
-    auto metalTextures = LoadMaterialTextures(material, aiTextureType_METALNESS, scene);
-    textures.insert(textures.end(), metalTextures.begin(), metalTextures.end());
+    std::string baseDir = directory;
+    auto addTexIfExists = [&](const std::string &fname, aiTextureType type) {
+        std::string full = baseDir + "/" + fname;
+        if (std::filesystem::exists(full)) {
+            textures.emplace_back(device, deviceContext, full, type);
+        }
+    };
 
-    auto roughTextures = LoadMaterialTextures(material, aiTextureType_DIFFUSE_ROUGHNESS, scene);
-    textures.insert(textures.end(), roughTextures.begin(), roughTextures.end());
-
-    auto aoTextures = LoadMaterialTextures(material, aiTextureType_AMBIENT_OCCLUSION, scene);
-    textures.insert(textures.end(), aoTextures.begin(), aoTextures.end());
-
-    auto normalTextures = LoadMaterialTextures(material, aiTextureType_NORMALS, scene);
-    textures.insert(textures.end(), normalTextures.begin(), normalTextures.end());
+    addTexIfExists("metal.png", aiTextureType_METALNESS);
+    addTexIfExists("roughness.png", aiTextureType_DIFFUSE_ROUGHNESS);
+    addTexIfExists("ao.png", aiTextureType_AMBIENT_OCCLUSION);
+    addTexIfExists("normal.png", aiTextureType_NORMALS);
+    addTexIfExists("opacity.png", aiTextureType_OPACITY);
 
     float opacity = 1.0f;
     material->Get(AI_MATKEY_OPACITY, opacity);

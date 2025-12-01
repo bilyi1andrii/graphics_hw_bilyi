@@ -11,9 +11,4 @@ Ni 1.000000
 d 1.000000
 illum 2
 
-map_Kd #CAM0001_Textures_COL_2k.png
-map_Bump #CAM0001_Textures_NRML_2k.png
-bump #CAM0001_Textures_NRML_2k.png
-
-map_d #CAM0001_Textures_OPAC_2k.png
-disp #CAM0001_Textures_HEIGHT_2k.png
+map_Kd albedo.png

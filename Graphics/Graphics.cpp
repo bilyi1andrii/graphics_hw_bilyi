@@ -107,12 +107,14 @@ void Graphics::RenderMain(RenderMode mode) {
     deviceContext->OMSetDepthStencilState(depthStencilState.Get(), 0);
     deviceContext->OMSetBlendState(nullptr, NULL, 0xFFFFFFFF);
 
-    geometry.Render(RenderMode::NonInstanced, program_not_inst);
-    geometry.Render(RenderMode::Instanced, program_inst);
+    geometry.Render(RenderMode::NonInstanced, program_not_inst, ShadingModel::Blinn);
+    geometry.Render(RenderMode::Instanced, program_inst, ShadingModel::Blinn);
+
+    geometry.Render(RenderMode::NonInstanced, program_pbr_not_inst, ShadingModel::PBR);
+    geometry.Render(RenderMode::Instanced, program_pbr_inst, ShadingModel::PBR);
 
     // Emissive
-    geometry.Render(RenderMode::NonInstanced, program_emissive, true,
-                    [](const Material &m) { return m.hasEmissive(); });
+    geometry.Render(RenderMode::NonInstanced, program_emissive, ShadingModel::EmissiveOnly);
 
     // Transparent
     deviceContext->OMSetDepthStencilState(depthStencilStateNoWrite.Get(), 0);
@@ -121,6 +123,8 @@ void Graphics::RenderMain(RenderMode mode) {
     deviceContext->RSSetState(rasterizerStateCullNone.Get());
 
     geometry.RenderTransparent(camera.GetPositionFloat3(), program_not_inst);
+
+    geometry.clearDynamic();
 }
 
 
@@ -133,8 +137,13 @@ void Graphics::RenderShadow() {
     shadowMap.SetLightVP(LightVP);
     shadowMap.Begin();
 
-    geometry.Render(RenderMode::NonInstanced, program_shadow, false);
-    geometry.Render(RenderMode::Instanced, program_shadow_inst, false);
+    geometry.Render(RenderMode::NonInstanced, program_shadow, ShadingModel::Blinn);
+    geometry.Render(RenderMode::Instanced, program_shadow_inst, ShadingModel::Blinn);
+
+    geometry.Render(RenderMode::NonInstanced, program_shadow, ShadingModel::EmissiveOnly);
+
+    geometry.Render(RenderMode::NonInstanced, program_shadow, ShadingModel::PBR);
+    geometry.Render(RenderMode::Instanced, program_shadow_inst, ShadingModel::PBR);
 
     shadowMap.End(hdrRTV.Get(), depthStencilView.Get(), mainViewPort);
 }
@@ -214,7 +223,6 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
-
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(hdrRTV.Get(), bgcolor);
@@ -683,11 +691,14 @@ bool Graphics::InitializeScene() {
         p.SetPosition(-4.0f, 25.0f, 47.0f);
         p.SetScale(0.01f, 0.01f, 0.01f);
 
+
         sphereKeysBlue = geometry.RegisterModel(p.GetModel());
         for (auto &k: sphereKeysBlue) {
             k.material->emissiveColor = {0.0f, 0.0f, 1.0f};
             k.material->emissiveStrength = 3.2f;
         }
+
+        geometry.assignShadingModel(sphereKeysBlue, ShadingModel::EmissiveOnly);
 
         pointLightBlue = lights.points.size();
         lights.points.emplace_back(p);
@@ -706,12 +717,15 @@ bool Graphics::InitializeScene() {
         p1.SetPosition(4.0f, 25.0f, 47.0f);
         p1.SetScale(0.01f, 0.01f, 0.01f);
 
+
         sphereKeysRed = geometry.RegisterModel(p1.GetModel());
 
         for (auto &k: sphereKeysRed) {
             k.material->emissiveColor = {1.0f, 0.0f, 0.0f};
             k.material->emissiveStrength = 3.2f;
         }
+
+        geometry.assignShadingModel(sphereKeysRed, ShadingModel::EmissiveOnly);
 
         pointLightRed = lights.points.size();
         lights.points.emplace_back(p1);
@@ -755,6 +769,7 @@ bool Graphics::InitializeScene() {
         s1.SetPosition(-5.0f, 3.0f, 12.0f);
         s1.color = {0.0f, 1.0f, 0.0f};
 
+
         sphereKeysGreen = geometry.RegisterModel(s1.GetModel());
         spotLightGreen = lights.spots.size();
         lights.spots.emplace_back(std::move(s1));
@@ -763,6 +778,8 @@ bool Graphics::InitializeScene() {
             k.material->emissiveColor = {0.0f, 1.0f, 0.0f};
             k.material->emissiveStrength = 1.2f;
         }
+
+        geometry.assignShadingModel(sphereKeysGreen, ShadingModel::EmissiveOnly);
 
 
         filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
@@ -789,6 +806,8 @@ bool Graphics::InitializeScene() {
         amogusKeys = geometry.RegisterModel(amogus.GetModel());
 
         amogus.SetPosition(0.0f, 0.0f, 40.0f);
+
+        geometry.assignShadingModel(amogusKeys, ShadingModel::PBR);
 
         filePath = "../Data/Objects/girlie/final_v01.obj";
         // filePath = "../Data/Objects/miside/MitaSideGirl.fbx";
@@ -949,12 +968,9 @@ bool Graphics::InitializeScene() {
 
         digitalCamera.SetPosition(15.0f, 0.0f, 10.0f);
         digitalCamera.SetScale(8.5f, 8.5f, 8.5f);
+
+        geometry.assignShadingModel(digitalCameraKeys, ShadingModel::PBR);
         geometry.submitSingle(digitalCameraKeys, digitalCamera);
-
-
-
-
-
 
 
         return true;
