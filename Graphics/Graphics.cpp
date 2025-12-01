@@ -744,7 +744,7 @@ bool Graphics::InitializeScene() {
         s.innerCos = std::max(s.innerCos, s.outerCos);
 
         filePath = "../Data/Objects/flashlight/flashlight.obj";
-        if (!s.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+        if (!s.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
         }
@@ -754,6 +754,8 @@ bool Graphics::InitializeScene() {
         s.SetPosition(5.0f, 3.0f, 12.0f);
 
         spotLightKeys = geometry.RegisterModel(s.GetModel());
+
+        geometry.assignShadingModel(spotLightKeys, ShadingModel::PBR);
 
         spotLight = lights.spots.size();
         lights.spots.emplace_back(std::move(s));
