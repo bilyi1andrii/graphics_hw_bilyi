@@ -5,16 +5,10 @@
 namespace DX = DirectX;
 
 struct Vertex {
-    Vertex() {
-    }
-
-    Vertex(float x, float y, float z, float u, float v, float nx, float ny, float nz)
-        : pos(x, y, z), texCoord(u, v), normal(nx, ny, nz) {
-    }
-
     DX::XMFLOAT3 pos;
     DX::XMFLOAT2 texCoord;
     DX::XMFLOAT3 normal;
+    DX::XMFLOAT3 tangent;
 };
 
 struct SkyVertex {

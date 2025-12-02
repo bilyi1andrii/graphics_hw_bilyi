@@ -165,10 +165,9 @@ void Graphics::ToneMapToBackBuffer() {
     deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     deviceContext->Draw(3, 0);
 
-    ID3D11ShaderResourceView* nullSRV[1] = { nullptr };
+    ID3D11ShaderResourceView *nullSRV[1] = {nullptr};
     deviceContext->PSSetShaderResources(0, 1, nullSRV);
 }
-
 
 
 void Graphics::RenderFrame(RenderMode mode) {
@@ -193,7 +192,7 @@ void Graphics::RenderFrame(RenderMode mode) {
     ImGui::DragFloat("Shadow Bias", &ui.shadowBias, 0.001f, 0.00001f, 1.0f);
 
 
-    static const char* tonemapItems[] = {
+    static const char *tonemapItems[] = {
         "0: Linear + sRGB",
         "1: sRGB only",
         "2: ACES fitted",
@@ -205,7 +204,7 @@ void Graphics::RenderFrame(RenderMode mode) {
     };
 
     ImGui::Combo("Tonemap Mode", &ui.tonemapMode,
-             tonemapItems, IM_ARRAYSIZE(tonemapItems));
+                 tonemapItems, IM_ARRAYSIZE(tonemapItems));
 
     // Exposure in EV (stops) from -10..+10, convert to 2^EV in shader/CPU
     ImGui::SliderFloat("Exposure (EV)", &ui.tonemapExposureEV, -10.0f, 10.0f);
@@ -478,6 +477,10 @@ bool Graphics::InitializeShaders() {
             "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
+        {
+            "TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
 
 
         {
@@ -529,6 +532,10 @@ bool Graphics::InitializeShaders() {
         },
         {
             "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
+            D3D11_INPUT_PER_VERTEX_DATA, 0
+        },
+        {
+            "TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT,
             D3D11_INPUT_PER_VERTEX_DATA, 0
         },
     };
@@ -827,11 +834,13 @@ bool Graphics::InitializeScene() {
 
         filePath = "../Data/Objects/ground/ground.obj";
 
-        if (!ground.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+        if (!ground.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
             ErrorLogger::Log("Failed to load ground model");
             return false;
         }
         groundKeys = geometry.RegisterModel(ground.GetModel());
+
+        geometry.assignShadingModel(groundKeys, ShadingModel::PBR);
 
         ground.SetPosition(0.0f, -0.001f, 0.0f);
 

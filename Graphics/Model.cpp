@@ -185,6 +185,14 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &
             vertex.texCoord.y = mesh->mTextureCoords[0][i].y;
         }
 
+        if (mesh->HasTangentsAndBitangents()) {
+            vertex.tangent.x = mesh->mTangents[i].x;
+            vertex.tangent.y = mesh->mTangents[i].y;
+            vertex.tangent.z = mesh->mTangents[i].z;
+        } else {
+            vertex.tangent = {1.0f, 0.0f, 0.0f};
+        }
+
         vertices.emplace_back(vertex);
     }
 

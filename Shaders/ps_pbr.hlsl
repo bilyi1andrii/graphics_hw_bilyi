@@ -13,6 +13,7 @@ struct PS_IN
     float4 pos : SV_POSITION;
     float2 uv : TEXCOORD;
     float3 normal : NORMAL;
+    float3 inTangent  : TANGENT;
     float3 worldPos : WORLD_POSITION;
 };
 
@@ -93,6 +94,7 @@ Texture2D AlbedoMap : register(t0);
 Texture2D MetallicMap : register(t2);
 Texture2D RoughMap : register(t3);
 Texture2D AOMap : register(t4);
+Texture2D NormalMap : register(t5);
 Texture2D ShadowMap : register(t1);
 
 SamplerState objSamplerState : register(s0);
@@ -244,11 +246,22 @@ float4 main(PS_IN input) : SV_TARGET
 {
     float3 N = normalize(input.normal);
     float3 V = normalize(cameraPos - input.worldPos);
+    float3 T = normalize(input.inTangent);
 
     float3 albedo = AlbedoMap.Sample(objSamplerState, input.uv).rgb;
     float metallic = MetallicMap.Sample(objSamplerState, input.uv).r;
     float roughness = RoughMap.Sample(objSamplerState, input.uv).r;
     float ao = AOMap.Sample(objSamplerState, input.uv).r;
+
+    float3 B = normalize(cross(N, T));
+
+    float3 normalSample = NormalMap.Sample(objSamplerState, input.uv).xyz;
+    normalSample = normalSample * 2.0f - 1.0f;
+
+    // normalSample.y = -normalSample.y;
+    float3x3 TBN = float3x3(T, B, N);
+    float3 N_world = normalize(mul(normalSample, TBN));
+    N = N_world;
 
     metallic = saturate(metallic);
     roughness = saturate(roughness);
