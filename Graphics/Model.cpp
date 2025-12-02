@@ -6,6 +6,48 @@ struct PbrRule {
     std::string suffix;
 };
 
+bool HasTextureOfType(const std::vector<Texture> &textures, aiTextureType type) {
+    for (const auto &t: textures)
+        if (t.GetType() == type)
+            return true;
+    return false;
+}
+
+void EnsurePbrDefaultMaps(std::vector<Texture> &textures, ID3D11Device *device) {
+    if (!HasTextureOfType(textures, aiTextureType_METALNESS)) {
+        textures.emplace_back(
+            device,
+            Color(0, 0, 0),
+            aiTextureType_METALNESS
+        );
+    }
+
+    if (!HasTextureOfType(textures, aiTextureType_DIFFUSE_ROUGHNESS)) {
+        textures.emplace_back(
+            device,
+            Color(128, 128, 128),
+            aiTextureType_DIFFUSE_ROUGHNESS
+        );
+    }
+
+    if (!HasTextureOfType(textures, aiTextureType_AMBIENT_OCCLUSION)) {
+        textures.emplace_back(
+            device,
+            Color(255, 255, 255),
+            aiTextureType_AMBIENT_OCCLUSION
+        );
+    }
+
+    if (!HasTextureOfType(textures, aiTextureType_NORMALS)) {
+        textures.emplace_back(
+            device,
+            Color(128, 128, 255),
+            aiTextureType_NORMALS
+        );
+    }
+}
+
+
 void AttachPbrTexturesForMaterialByName(
     aiMaterial *material,
     const std::string &baseDir,
@@ -166,6 +208,8 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &
             deviceContext,
             textures
         );
+
+        EnsurePbrDefaultMaps(textures, device);
     }
 
     float opacity = 1.0f;
@@ -218,7 +262,7 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
         storetype = TextureStorageType::None;
         aiColor3D aiColor(0.0f, 0.0f, 0.0f);
         switch (in_textureType) {
-            case aiTextureType_DIFFUSE:
+            case aiTextureType_DIFFUSE: {
                 pMaterial->Get(AI_MATKEY_COLOR_DIFFUSE, aiColor);
                 if (aiColor.IsBlack()) //If color = black, just use grey
                 {
@@ -229,6 +273,8 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
                                               Color(aiColor.r * 255, aiColor.g * 255, aiColor.b * 255),
                                               in_textureType);
                 return materialTextures;
+            }
+
             default: ;
         }
     } else {
@@ -271,8 +317,11 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
         }
     }
     if (materialTextures.empty()) {
-        materialTextures.emplace_back(device, Colors::UnhandledTextureColor,
-                                      aiTextureType_DIFFUSE);
+        materialTextures.emplace_back(
+            device,
+            Colors::UnhandledTextureColor,
+            in_textureType
+        );
     }
     return materialTextures;
 }

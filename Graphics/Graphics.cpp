@@ -670,7 +670,7 @@ bool Graphics::InitializeScene() {
 
         d.enabled = true;
         d.color = {1.0f, 0.97f, 0.90f};
-        d.strength = 0.4f;
+        d.strength = 1.4f;
         d.direction = {-0.5f, -1.0f, 1.0f};
 
         lights.directional = d;
@@ -801,7 +801,7 @@ bool Graphics::InitializeScene() {
         filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
 
         if (!amogus.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
-            ErrorLogger::Log("Model loading failed!");
+            ErrorLogger::Log("Model of amogus loading failed!");
             return false;
         }
 

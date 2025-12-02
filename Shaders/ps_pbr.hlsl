@@ -68,14 +68,14 @@ cbuffer CB_Frame : register(b0)
 
 cbuffer CB_PBRMaterial : register(b1)
 {
-    float3 albedo;
-    float metallic;
+    float3 albedoInput;
+    float metallicInput;
 
     float3 emissiveColor;
     float emissiveStrength;
 
-    float ao;
-	float roughness;
+    float aoInput;
+	float roughnessInput;
     float opacity;
 }
 
