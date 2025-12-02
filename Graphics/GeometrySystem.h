@@ -60,15 +60,6 @@ struct MeshGpu {
     UINT indexCount = 0;
 };
 
-struct MeshCPU {
-    std::vector<Vertex> vertices;
-    std::vector<DWORD> indices;
-};
-
-namespace ProceduralMesh {
-    MeshCPU Plane(float sizeX, float sizeZ, float tileU, float tileV);
-}
-
 
 struct BatchKey {
     MeshGpu *mesh = nullptr;
@@ -131,9 +122,9 @@ public:
 
     void RenderTransparent(const DirectX::XMFLOAT3 &cameraPos, Program &program);
 
-    BatchKey RegisterCPU(ID3D11Device *in_device,
-                         const MeshCPU &meshCPU,
-                         ID3D11ShaderResourceView *albedoSRV);
+    // BatchKey RegisterCPU(ID3D11Device *in_device,
+    //                      const MeshCPU &meshCPU,
+    //                      ID3D11ShaderResourceView *albedoSRV);
 
     void assignShadingModel(const std::vector<BatchKey> &keys, ShadingModel shadingModel);
 

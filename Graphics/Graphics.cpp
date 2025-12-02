@@ -812,7 +812,6 @@ bool Graphics::InitializeScene() {
         geometry.assignShadingModel(amogusKeys, ShadingModel::PBR);
 
         filePath = "../Data/Objects/girlie/final_v01.obj";
-        // filePath = "../Data/Objects/miside/MitaSideGirl.fbx";
 
         if (!girlie.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
@@ -826,17 +825,17 @@ bool Graphics::InitializeScene() {
         girlie.SetScale(0.2f, 0.2f, 0.2f);
 
 
-        Microsoft::WRL::ComPtr<ID3D11Resource> texRes;
-        hr = DirectX::CreateWICTextureFromFile(
-            device.Get(), deviceContext.Get(),
-            L"../Data/Textures/wood.png",
-            texRes.GetAddressOf(), groundSRV.GetAddressOf());
+        filePath = "../Data/Objects/ground/ground.obj";
 
-        COM_ERROR_IF_FAILED(hr, "Failed to load plane texture");
-        MeshCPU planeMesh = ProceduralMesh::Plane(400.0f, 400.0f,
-                                                  40.0f, 40.0f);
+        if (!ground.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
+            ErrorLogger::Log("Failed to load ground model");
+            return false;
+        }
+        groundKeys = geometry.RegisterModel(ground.GetModel());
 
-        groundKey = geometry.RegisterCPU(device.Get(), planeMesh, groundSRV.Get());
+        ground.SetPosition(0.0f, -0.001f, 0.0f);
+
+        geometry.submitSingle(groundKeys, ground);
 
         camera.SetPosition(0.0f, 5.0f, -5.0f);
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
@@ -852,11 +851,6 @@ bool Graphics::InitializeScene() {
 
         geometry.submitGridStatic(RenderMode::NonInstanced, lights.spots[spotLightGreen], sphereKeysGreen, 1, 1, 0.0f,
                                   0.0f);
-
-        DirectX::XMFLOAT4X4 WT{};
-        DirectX::XMStoreFloat4x4(&WT,
-                                 DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(0.0f, -0.001f, 0.0f)));
-        geometry.AddStatic(RenderMode::NonInstanced, groundKey, WT);
 
 
         filePath = "../Data/Objects/square/square.obj";

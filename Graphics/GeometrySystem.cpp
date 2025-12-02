@@ -65,28 +65,6 @@ std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model) {
     return out;
 }
 
-BatchKey GeometrySystem::RegisterCPU(ID3D11Device *in_device,
-                                     const MeshCPU &meshCPU,
-                                     ID3D11ShaderResourceView *albedoSRV) {
-    VertexBuffer<Vertex> tmpVB;
-    tmpVB.Initialize(in_device, meshCPU.vertices.data(), (UINT) meshCPU.vertices.size());
-    IndexBuffer tmpIB;
-    tmpIB.Initialize(in_device, meshCPU.indices.data(), (UINT) meshCPU.indices.size());
-
-    MeshGpu *mesh = makeMesh();
-    mesh->vb = tmpVB.Get();
-    mesh->ib = tmpIB.Get();
-    mesh->indexCount = tmpIB.IndexCount();
-    mesh->transformMatrix = DX::XMMatrixIdentity();
-
-    Material *mat = makeMat();
-    Texture t;
-    t.SetFromSRV(albedoSRV);
-    mat->textures.push_back(t);
-
-    return BatchKey{mesh, mat};
-}
-
 void GeometrySystem::assignShadingModel(const std::vector<BatchKey> &keys, ShadingModel shadingModel) {
     for (auto &k: keys) {
         k.material->shadingModel = shadingModel;

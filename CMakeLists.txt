@@ -25,12 +25,8 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/GameObject.cpp
         Graphics/Color.cpp
         Graphics/Texture.cpp
-        Graphics/GeometrySystem.h
         Graphics/GeometrySystem.cpp
-        Graphics/ProceduralMesh.cpp
-        Graphics/Light.h
         Graphics/Light.cpp
-        Graphics/LightManager.h
         Graphics/LightManager.cpp
         Graphics/ImGui/imgui.cpp
 
@@ -39,9 +35,7 @@ add_executable(${CMAKE_PROJECT_NAME} WIN32 main.cpp
         Graphics/ImGui/imgui_impl_win32.cpp
         Graphics/ImGui/imgui_tables.cpp
         Graphics/ImGui/imgui_widgets.cpp
-        Graphics/ShadowMap.h
         Graphics/ShadowMap.cpp
-        Graphics/SkyBox.h
         Graphics/SkyBox.cpp
 
 )
