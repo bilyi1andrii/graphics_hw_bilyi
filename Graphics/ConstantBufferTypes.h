@@ -107,5 +107,11 @@ struct CB_PS_PixelArtSettings
     DX::XMFLOAT3 BaseColor;
 };
 
+struct CB_PS_DOG {
+    DX::XMFLOAT2 TexelSize;
+    float SigmaC;
+    int KernelRadius;
+};
+
 
 #endif //D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H

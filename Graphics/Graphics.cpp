@@ -226,6 +226,13 @@ void Graphics::RenderFrame(RenderMode mode) {
         pixelArtScalePow = scalePowUI;
         CreatePixelArtResources();
     }
+    static bool debugShowTensor = false;
+    static float SigmaC = 2.0f;
+    static int KernelRadius = 5;
+    ImGui::Checkbox("Debug: Show Structure Tensor", &debugShowTensor);
+    ImGui::DragFloat("SigmaC (tensor blur)", &SigmaC, 0.1f, 0.5f, 10.0f);
+    ImGui::SliderInt("Kernel Size", &KernelRadius, 1, 15);
+
 
 
     ImGui::End();
@@ -243,6 +250,10 @@ void Graphics::RenderFrame(RenderMode mode) {
     pixelArtCB.data.SharpenStrength = SharpenStrength;
     pixelArtCB.data.BaseColor = BaseColor;
     pixelArtCB.ApplyChanges();
+
+    dogCB.data.SigmaC = SigmaC;
+    dogCB.data.KernelRadius = KernelRadius;
+    dogCB.ApplyChanges();
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(hdrRTV.Get(), bgcolor);
@@ -262,9 +273,12 @@ void Graphics::RenderFrame(RenderMode mode) {
     tonemapCB.data.Gamma = ui.tonemapGamma;
     tonemapCB.ApplyChanges();
 
-    if (!enablePixelArt) {
-        camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
-                                   1000.0f);
+    if (debugShowTensor) {
+        deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
+        RenderDOGTensorDebug();
+    } else if (!enablePixelArt) {
+        // camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
+        //                            1000.0f);
         deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
         ToneMapToTarget(renderTargetView.Get(), mainViewPort);
     } else {
@@ -299,6 +313,153 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     swapchain->Present(0, NULL);
 }
+
+// void Graphics::RenderDOGTensorDebug()
+// {
+//     // 1) Tonemap HDR → xdogInputRTV
+//     ToneMapToTarget(xdogInputRTV.Get(), mainViewPort);
+//
+//     // 2) Update CB
+//     dogCB.data.TexelSize = DirectX::XMFLOAT2(
+//         1.0f / static_cast<float>(windowWidth),
+//         1.0f / static_cast<float>(windowHeight)
+//     );
+//     // just some defaults for now
+//     dogCB.data.SigmaC = 2.0f;
+//     dogCB.data.KernelRadius = 5;
+//     dogCB.ApplyChanges();
+//
+//     ID3D11SamplerState* samplers[1] = { samplerState.Get() };
+//
+//     deviceContext->RSSetViewports(1, &mainViewPort);
+//     deviceContext->IASetInputLayout(nullptr);
+//     deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+//
+//     // --- Sobel → tensorRTV ---
+//     {
+//         ID3D11RenderTargetView* rtv = tensorRTV.Get();
+//         deviceContext->OMSetRenderTargets(1, &rtv, nullptr);
+//
+//         program_gradTensor.Bind(deviceContext.Get());
+//
+//         ID3D11ShaderResourceView* src = xdogInputSRV.Get();
+//         deviceContext->PSSetShaderResources(0, 1, &src);
+//         deviceContext->PSSetSamplers(0, 1, samplers);
+//
+//         // ID3D11Buffer* cb = dogCB.GetBuffer();   // or dogCB.Get()
+//         deviceContext->PSSetConstantBuffers(1, 1, dogCB.GetAddressOf());
+//
+//         deviceContext->Draw(3, 0);
+//
+//         ID3D11ShaderResourceView* nullSRV[1] = { nullptr };
+//         deviceContext->PSSetShaderResources(0, 1, nullSRV);
+//     }
+//
+//     // --- Visualize tensorSRV → backbuffer ---
+//     {
+//         ID3D11RenderTargetView* rtv = renderTargetView.Get();
+//         deviceContext->OMSetRenderTargets(1, &rtv, nullptr);
+//
+//         program_visualizeTensor.Bind(deviceContext.Get());
+//
+//         ID3D11ShaderResourceView* src = tensorSRV.Get();
+//         deviceContext->PSSetShaderResources(0, 1, &src);
+//         deviceContext->PSSetSamplers(0, 1, samplers);
+//
+//         deviceContext->Draw(3, 0);
+//
+//         ID3D11ShaderResourceView* nullSRV[1] = { nullptr };
+//         deviceContext->PSSetShaderResources(0, 1, nullSRV);
+//     }
+// }
+
+
+void Graphics::RenderDOGTensorDebug() {
+    ToneMapToTarget(xdogInputRTV.Get(), mainViewPort);
+
+    // deviceContext->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), nullptr);
+    // deviceContext->RSSetViewports(1, &mainViewPort);
+
+    dogCB.data.TexelSize = DirectX::XMFLOAT2(
+        1.0f / static_cast<float>(windowWidth),
+        1.0f / static_cast<float>(windowHeight)
+    );
+    dogCB.ApplyChanges();
+
+    // Common State
+    deviceContext->RSSetViewports(1, &mainViewPort);
+    deviceContext->IASetInputLayout(nullptr);
+    deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+    // Sobel -> tensorRTV
+    {
+        deviceContext->OMSetRenderTargets(1, tensorRTV.GetAddressOf(), nullptr);
+
+        program_gradTensor.Bind(deviceContext.Get());
+        deviceContext->PSSetShaderResources(0, 1, xdogInputSRV.GetAddressOf());
+        deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+        deviceContext->PSSetConstantBuffers(1, 1, dogCB.GetAddressOf());
+
+        deviceContext->Draw(3, 0);
+
+        ID3D11ShaderResourceView* nullSRV[1] = { nullptr };
+        deviceContext->PSSetShaderResources(0, 1, nullSRV);
+
+    }
+
+    // Blur X: tensorRTV -> pingRTV
+    {
+        deviceContext->OMSetRenderTargets(1, pingRTV.GetAddressOf(), nullptr);
+
+        program_blurTensorX.Bind(deviceContext.Get());
+
+        deviceContext->PSSetShaderResources(0, 1, tensorSRV.GetAddressOf());
+        deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+
+        deviceContext->PSSetConstantBuffers(1, 1, dogCB.GetAddressOf());
+
+        deviceContext->Draw(3, 0);
+
+        ID3D11ShaderResourceView* nullSRV[1] = { nullptr };
+        deviceContext->PSSetShaderResources(0, 1, nullSRV);
+    }
+
+    // Blur Y: pingSRV -> tensorRTV
+    {
+        deviceContext->OMSetRenderTargets(1, tensorRTV.GetAddressOf(), nullptr);
+
+        program_blurTensorY.Bind(deviceContext.Get());
+
+        deviceContext->PSSetShaderResources(0, 1, pingSRV.GetAddressOf());
+        deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+
+        deviceContext->PSSetConstantBuffers(1, 1, dogCB.GetAddressOf());
+
+        deviceContext->Draw(3, 0);
+        ID3D11ShaderResourceView* nullSRV[1] = { nullptr };
+        deviceContext->PSSetShaderResources(0, 1, nullSRV);
+    }
+
+    // Visualize blurred tensor to backbuffer
+    {
+        deviceContext->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), nullptr);
+
+        program_visualizeTensor.Bind(deviceContext.Get());
+
+        deviceContext->PSSetShaderResources(0, 1, tensorSRV.GetAddressOf());
+        deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+
+        deviceContext->Draw(3, 0);
+
+        ID3D11ShaderResourceView* nullSRV[1] = { nullptr };
+        deviceContext->PSSetShaderResources(0, 1, nullSRV);
+
+    }
+
+
+
+}
+
 
 void Graphics::CreatePixelArtResources() {
     UINT scale = 1u << pixelArtScalePow;
@@ -345,6 +506,125 @@ void Graphics::CreatePixelArtResources() {
     pixelArtCB.data.LowResTexelSize = DX::XMFLOAT2(1.0f / w, 1.0f / h);
     pixelArtCB.ApplyChanges();
 }
+
+void Graphics::CreateDOGResources() {
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = windowWidth;
+    td.Height = windowHeight;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    td.SampleDesc.Count = 1;
+    td.SampleDesc.Quality = 0;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    td.CPUAccessFlags = 0;
+    td.MiscFlags = 0;
+
+    HRESULT hr;
+
+    // XDoG Input (TONEMAPPED IMAGE)
+    {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> xdogTex;
+
+        xdogTex.Reset();
+        xdogInputSRV.Reset();
+        xdogInputRTV.Reset();
+
+        hr = device->CreateTexture2D(&td, nullptr, xdogTex.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create XDoG input texture.");
+
+        hr = device->CreateRenderTargetView(xdogTex.Get(), nullptr, xdogInputRTV.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create XDoG input RTV.");
+
+        hr = device->CreateShaderResourceView(xdogTex.Get(), nullptr, xdogInputSRV.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create XDoG input SRV.");
+    }
+
+
+    // STRUCTURE TENSOR TEXTURE
+    {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> tensorTex;
+
+        tensorTex.Reset();
+        tensorSRV.Reset();
+        tensorRTV.Reset();
+
+        hr = device->CreateTexture2D(&td, nullptr, tensorTex.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create tensor texture.");
+
+        hr = device->CreateRenderTargetView(tensorTex.Get(), nullptr, tensorRTV.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create tensor RTV.");
+
+        hr = device->CreateShaderResourceView(tensorTex.Get(), nullptr, tensorSRV.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create tensor SRV.");
+    }
+
+    // ELF TEXTURE
+    {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> etfTex;
+
+        etfTex.Reset();
+        etfSRV.Reset();
+        etfRTV.Reset();
+
+        hr = device->CreateTexture2D(&td, nullptr, etfTex.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create ETF texture.");
+
+        hr = device->CreateRenderTargetView(etfTex.Get(), nullptr, etfRTV.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create ETF RTV.");
+
+        hr = device->CreateShaderResourceView(etfTex.Get(), nullptr, etfSRV.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create ETF SRV.");
+    }
+
+    // PING TEXTURE
+    {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> pingTex;
+
+        pingTex.Reset();
+        pingSRV.Reset();
+        pingRTV.Reset();
+
+        hr = device->CreateTexture2D(&td, nullptr, pingTex.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create ping texture.");
+
+        hr = device->CreateRenderTargetView(pingTex.Get(), nullptr, pingRTV.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create ping RTV.");
+
+        hr = device->CreateShaderResourceView(pingTex.Get(), nullptr, pingSRV.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create ping SRV.");
+    }
+
+
+    // PONG TEXTURE
+    {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> pongTex;
+
+        pongTex.Reset();
+        pongSRV.Reset();
+        pongRTV.Reset();
+
+        hr = device->CreateTexture2D(&td, nullptr, pongTex.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create pong texture.");
+
+        hr = device->CreateRenderTargetView(pongTex.Get(), nullptr, pongRTV.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create pong RTV.");
+
+        hr = device->CreateShaderResourceView(pongTex.Get(), nullptr, pongSRV.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create pong SRV.");
+    }
+
+    hr = dogCB.Initialize(device.Get(), deviceContext.Get());
+    COM_ERROR_IF_FAILED(hr, "Failed to initialize DOG CB.");
+
+    dogCB.data.TexelSize = DX::XMFLOAT2(
+        1.0f / static_cast<float>(windowWidth),
+        1.0f / static_cast<float>(windowHeight)
+        );
+    dogCB.ApplyChanges();
+}
+
 
 
 bool Graphics::InitializeDirectX(HWND hwnd) {
@@ -568,6 +848,8 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         hr = device->CreateSamplerState(&pointDesc, samplerPoint.GetAddressOf());
         COM_ERROR_IF_FAILED(hr, "Failed to create point sampler state.");
 
+        CreateDOGResources();
+
 
         return true;
     } catch (COMException &exception) {
@@ -769,6 +1051,33 @@ bool Graphics::InitializeShaders() {
     program_pixelart.vs = vs_tonemap.GetShader();
     program_pixelart.il = vs_tonemap.GetInputLayout();
     program_pixelart.ps = ps_pixelart.GetShader();
+
+    if (!ps_gradTensor.Initialize(device, L"../shaders_bin/ps_dog_gradTensor.cso"))
+        return false;
+
+    program_gradTensor.vs = vs_tonemap.GetShader();
+    program_gradTensor.ps = ps_gradTensor.GetShader();
+    program_gradTensor.il = nullptr;
+
+    if (!ps_blurTensorX.Initialize(device, L"../shaders_bin/ps_dog_blurTensorX.cso"))
+        return false;
+    if (!ps_blurTensorY.Initialize(device, L"../shaders_bin/ps_dog_blurTensorY.cso"))
+        return false;
+
+    program_blurTensorX.vs = vs_tonemap.GetShader();
+    program_blurTensorX.ps = ps_blurTensorX.GetShader();
+    program_blurTensorX.il = nullptr;
+
+    program_blurTensorY.vs = vs_tonemap.GetShader();
+    program_blurTensorY.ps = ps_blurTensorY.GetShader();
+    program_blurTensorY.il = nullptr;
+
+    if (!ps_visualizeTensor.Initialize(device, L"../shaders_bin/ps_dog_visualizeTensor.cso"))
+        return false;
+
+    program_visualizeTensor.vs = vs_tonemap.GetShader();
+    program_visualizeTensor.ps = ps_visualizeTensor.GetShader();
+    program_visualizeTensor.il = nullptr;
 
 
     return true;

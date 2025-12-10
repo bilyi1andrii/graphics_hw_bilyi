@@ -62,9 +62,12 @@ private:
     void RenderMain(RenderMode mode);
     void RenderShadow();
     void RenderSkybox();
-    void ToneMapToTarget(ID3D11RenderTargetView* targetRTV, const D3D11_VIEWPORT& vp);
+    void ToneMapToTarget(ID3D11RenderTargetView *targetRTV, const D3D11_VIEWPORT &vp);
 
     void CreatePixelArtResources();
+    void CreateDOGResources();
+
+    void RenderDOGTensorDebug();
 
 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
@@ -168,10 +171,40 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerPoint;
 
-    bool enablePixelArt = true;
-    int pixelArtScalePow = 1;
+    bool enablePixelArt = false;
+    int pixelArtScalePow = 2;
 
     ConstantBuffer<CB_PS_PixelArtSettings> pixelArtCB;
+
+    // input LDR for xdog
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> xdogInputRTV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> xdogInputSRV;
+
+    // structure tensor
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> tensorRTV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> tensorSRV;
+
+    // ETF (edge tangent flow) texture
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> etfSRV;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> etfRTV;
+
+    // Generic ping-pong
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> pingRTV, pongRTV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> pingSRV, pongSRV;
+
+    ConstantBuffer<CB_PS_DOG> dogCB;
+
+    PixelShader ps_gradTensor;
+    Program program_gradTensor;
+
+    PixelShader ps_blurTensorX;
+    PixelShader ps_blurTensorY;
+    Program program_blurTensorX;
+    Program program_blurTensorY;
+
+    PixelShader ps_visualizeTensor;
+    Program program_visualizeTensor;
+
 };
 
 
