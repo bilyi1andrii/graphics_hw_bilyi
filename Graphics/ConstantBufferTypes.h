@@ -108,9 +108,20 @@ struct CB_PS_PixelArtSettings
 };
 
 struct CB_PS_DOG {
-    DX::XMFLOAT2 TexelSize;
-    float SigmaC;
-    int KernelRadius;
+    DirectX::XMFLOAT2 TexelSize;   // 8 bytes
+    float SigmaC;                  // tensor blur sigma (for ETF) – optional
+    int   KernelRadiusC;          // tensor blur radius
+
+    float SigmaE;                  // normal-direction sigma
+    float SigmaM;                  // tangent LIC sigma
+    float SigmaA;                  // optional extra along-edge smoothing sigma (second LIC pass)
+    float K;                       // DoG wide kernel multiplier (k)
+    float Tau;                     // DoG mixing weight tau
+
+    float Phi;                     // XDoG steepness
+    float Epsilon;                 // XDoG threshold
+    int   RadiusE;                 // radius for normal-direction kernel
+    int   RadiusM;                 // radius for LIC kernel
 };
 
 

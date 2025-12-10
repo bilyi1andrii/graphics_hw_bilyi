@@ -3,9 +3,20 @@ SamplerState LinearSmp : register(s0);
 
 cbuffer DOGParams : register(b1)
 {
-    float2 TexelSize;   // 1/width, 1/height
-    float  SigmaC;      // we'll use for blur later
-    int    KernelRadius; // also for blur
+    float2 TexelSize;
+    float  SigmaC;
+    int    KernelRadiusC;
+
+    float  SigmaE;
+    float  SigmaM;
+    float  SigmaA;
+    float  K;
+    float  Tau;
+
+    float  Phi;
+    float  Epsilon;
+    int    RadiusE;
+    int    RadiusM;
 };
 
 struct VS_OUT

@@ -28,6 +28,13 @@ struct UiState {
     float tonemapGamma = 2.2f;
 };
 
+enum class PostFXMode {
+    None = 0,
+    PixelArt,
+    XDoG
+    // later: others...
+};
+
 class Graphics {
 public:
     bool Initialize(HWND hwnd, int width, int height);
@@ -67,7 +74,7 @@ private:
     void CreatePixelArtResources();
     void CreateDOGResources();
 
-    void RenderDOGTensorDebug();
+    void RenderXDoGPostFX();
 
 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
@@ -204,6 +211,21 @@ private:
 
     PixelShader ps_visualizeTensor;
     Program program_visualizeTensor;
+
+    Program program_etf;
+    Program program_visualizeETF;
+    PixelShader ps_visualizeETF;
+    PixelShader ps_etf;
+
+    PixelShader ps_normalEDoG;
+    PixelShader ps_tangentLIC;
+    Program program_normalEDoG;
+    Program program_tangentLIC;
+
+    PixelShader ps_finalXDoG;
+    Program program_finalXDoG;
+
+    PostFXMode postFxMode = PostFXMode::None;
 
 };
 

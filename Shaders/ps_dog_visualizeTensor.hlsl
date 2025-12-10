@@ -23,5 +23,5 @@ float4 main(VS_OUT i) : SV_TARGET
     float scale = 0.6; // tweak by eye
     float v = saturate(mag * scale);
 
-    return float4(v, v, v, 0.0);
+    return float4(v, v, v, 1.0);
 }

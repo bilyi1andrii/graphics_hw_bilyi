@@ -7,7 +7,18 @@ cbuffer DOGParams : register(b1)
 {
     float2 TexelSize;
     float  SigmaC;
-    int    KernelRadius;
+    int    KernelRadiusC;
+
+    float  SigmaE;
+    float  SigmaM;
+    float  SigmaA;
+    float  K;
+    float  Tau;
+
+    float  Phi;
+    float  Epsilon;
+    int    RadiusE;
+    int    RadiusM;
 };
 
 struct VS_OUT
@@ -28,7 +39,7 @@ float4 main(VS_OUT i) : SV_TARGET
     float  wsum = 0.0;
 
     // blur in Y
-    for (int s = -KernelRadius; s <= KernelRadius; ++s)
+    for (int s = -KernelRadiusC; s <= KernelRadiusC; ++s)
     {
         float dist = (float)s;
         float2 offset = float2(0.0, dist * TexelSize.y);
