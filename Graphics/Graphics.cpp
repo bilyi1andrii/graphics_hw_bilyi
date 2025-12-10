@@ -677,7 +677,7 @@ bool Graphics::InitializeScene() {
 
         d.enabled = true;
         d.color = {1.0f, 0.97f, 0.90f};
-        d.strength = 1.4f;
+        d.strength = 0.6f;
         d.direction = {-0.5f, -1.0f, 1.0f};
 
         lights.directional = d;
@@ -740,7 +740,7 @@ bool Graphics::InitializeScene() {
 
         SpotLight s{};
         s.enabled = true;
-        s.color = {1.0f, 0.95f, 0.8f};
+        s.color = {1.0f, 0.55f, 0.2f};
         s.strength = 1.5f;
         s.atten = {1.0f, 0.045f, 0.0075f};
         s.direction = {-0.3f, -1.0f, 1.2f};
@@ -834,13 +834,13 @@ bool Graphics::InitializeScene() {
 
         filePath = "../Data/Objects/ground/ground.obj";
 
-        if (!ground.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
+        if (!ground.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Failed to load ground model");
             return false;
         }
         groundKeys = geometry.RegisterModel(ground.GetModel());
 
-        geometry.assignShadingModel(groundKeys, ShadingModel::PBR);
+        // geometry.assignShadingModel(groundKeys, ShadingModel::PBR);
 
         ground.SetPosition(0.0f, -0.001f, 0.0f);
 
@@ -950,7 +950,7 @@ bool Graphics::InitializeScene() {
         geometry.submitSingle(maomaoKeys, maomao);
 
 
-        filePath = "../Data/Objects/christmas/christmas.obj";
+        filePath = "../Data/Objects/pokeball/pokeball.obj";
         if (!christmasSphere.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
@@ -960,7 +960,8 @@ bool Graphics::InitializeScene() {
 
         geometry.assignShadingModel(christmasSphereKeys, ShadingModel::PBR);
 
-        christmasSphere.SetPosition(10.0f, 0.0f, 10.0f);
+        christmasSphere.SetPosition(12.0f, 1.5f, 10.0f);
+        christmasSphere.SetRotation(DX::XM_PIDIV2, 0.0f, 0.0f);
         geometry.submitSingle(christmasSphereKeys, christmasSphere);
 
 
