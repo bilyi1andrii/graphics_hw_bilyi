@@ -11,9 +11,17 @@ Camera::Camera() {
 }
 
 void Camera::SetProjectionValues(float fovDegrees, float aspectRatio, float nearZ, float farZ) {
+    projectionType = ProjectionType::Perspective;
     float fovRadians = (fovDegrees / 360.0f) * DX::XM_2PI;
     projectionMatrix = DX::XMMatrixPerspectiveFovLH(fovRadians, aspectRatio, nearZ, farZ);
 }
+
+void Camera::SetOrthographic(float width, float height, float nearZ, float farZ) {
+    projectionType = ProjectionType::Orthographic;
+
+    projectionMatrix = DX::XMMatrixOrthographicLH(width, height, nearZ, farZ);
+}
+
 
 const DX::XMMATRIX &Camera::GetViewMatrix() const {
     return viewMatrix;

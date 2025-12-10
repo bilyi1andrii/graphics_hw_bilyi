@@ -62,7 +62,9 @@ private:
     void RenderMain(RenderMode mode);
     void RenderShadow();
     void RenderSkybox();
-    void ToneMapToBackBuffer();
+    void ToneMapToTarget(ID3D11RenderTargetView* targetRTV, const D3D11_VIEWPORT& vp);
+
+    void CreatePixelArtResources();
 
 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
@@ -90,6 +92,8 @@ private:
     Program program_tonemap;
     Program program_pbr_not_inst;
     Program program_pbr_inst;
+    Program program_pixelart;
+    PixelShader ps_pixelart;
 
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
     ConstantBuffer<CB_PS_Shadow> shadowSettingsBuffer;
@@ -154,6 +158,20 @@ private:
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> hdrRTV;
     ConstantBuffer<CB_PS_TonemapData> tonemapCB;
 
+
+    // Pixel Art
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> pixelArtRTV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> pixelArtSRV;
+
+
+    D3D11_VIEWPORT pixelArtViewport{};
+
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerPoint;
+
+    bool enablePixelArt = true;
+    int pixelArtScalePow = 1;
+
+    ConstantBuffer<CB_PS_PixelArtSettings> pixelArtCB;
 };
 
 

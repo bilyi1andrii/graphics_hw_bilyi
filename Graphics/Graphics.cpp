@@ -148,10 +148,9 @@ void Graphics::RenderShadow() {
     shadowMap.End(hdrRTV.Get(), depthStencilView.Get(), mainViewPort);
 }
 
-void Graphics::ToneMapToBackBuffer() {
-    deviceContext->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), nullptr);
-
-    deviceContext->RSSetViewports(1, &mainViewPort);
+void Graphics::ToneMapToTarget(ID3D11RenderTargetView *targetRTV, const D3D11_VIEWPORT &vp) {
+    deviceContext->OMSetRenderTargets(1, &targetRTV, nullptr);
+    deviceContext->RSSetViewports(1, &vp);
 
     program_tonemap.Bind(deviceContext.Get());
 
@@ -206,11 +205,27 @@ void Graphics::RenderFrame(RenderMode mode) {
     ImGui::Combo("Tonemap Mode", &ui.tonemapMode,
                  tonemapItems, IM_ARRAYSIZE(tonemapItems));
 
-    // Exposure in EV (stops) from -10..+10, convert to 2^EV in shader/CPU
     ImGui::SliderFloat("Exposure (EV)", &ui.tonemapExposureEV, -10.0f, 10.0f);
 
-    // Gamma tweak if you want; default 2.2
     ImGui::SliderFloat("Gamma", &ui.tonemapGamma, 1.0f, 3.0f);
+
+    static int PaletteLevels = 2;
+    static float DitherStrength = 0.5f;
+    static float SharpenStrength = 0.3f;
+    static DX::XMFLOAT3 BaseColor = { 0.0f, 0.8f, 1.0f };
+
+    ImGui::Checkbox("Pixel Art Mode", &enablePixelArt);
+    ImGui::SliderInt("Palette Levels", &PaletteLevels, 2, 32);
+    ImGui::SliderFloat("Dither Strength", &DitherStrength, 0.0f, 1.0f);
+    ImGui::SliderFloat("Sharpen Strength", &SharpenStrength, 0.0f, 1.0f);
+    ImGui::ColorEdit3("Palette Base Color", &BaseColor.x);
+
+    static int scalePowUI = pixelArtScalePow;
+    if (ImGui::SliderInt("Pixel Scale (2^n)", &scalePowUI, 0, 4))
+    {
+        pixelArtScalePow = scalePowUI;
+        CreatePixelArtResources();
+    }
 
 
     ImGui::End();
@@ -222,6 +237,12 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
+
+    pixelArtCB.data.PaletteLevels = static_cast<float>(PaletteLevels);
+    pixelArtCB.data.DitherStrength = DitherStrength;
+    pixelArtCB.data.SharpenStrength = SharpenStrength;
+    pixelArtCB.data.BaseColor = BaseColor;
+    pixelArtCB.ApplyChanges();
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(hdrRTV.Get(), bgcolor);
@@ -241,8 +262,35 @@ void Graphics::RenderFrame(RenderMode mode) {
     tonemapCB.data.Gamma = ui.tonemapGamma;
     tonemapCB.ApplyChanges();
 
-    deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
-    ToneMapToBackBuffer();
+    if (!enablePixelArt) {
+        camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
+                                   1000.0f);
+        deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
+        ToneMapToTarget(renderTargetView.Get(), mainViewPort);
+    } else {
+        // camera.SetOrthographic(20.0f, 20.0f * (windowHeight / (float)windowWidth), 0.1f, 1000.0f);
+
+        deviceContext->ClearRenderTargetView(pixelArtRTV.Get(), bgcolor);
+        ToneMapToTarget(pixelArtRTV.Get(), pixelArtViewport);
+
+        deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
+        deviceContext->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), nullptr);
+        deviceContext->RSSetViewports(1, &mainViewPort);
+
+        program_pixelart.Bind(deviceContext.Get());
+        deviceContext->PSSetConstantBuffers(0, 1, pixelArtCB.GetAddressOf());
+
+
+        deviceContext->PSSetShaderResources(0, 1, pixelArtSRV.GetAddressOf());
+        deviceContext->PSSetSamplers(0, 1, samplerPoint.GetAddressOf());
+
+        deviceContext->IASetInputLayout(nullptr);
+        deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        deviceContext->Draw(3, 0);
+
+        ID3D11ShaderResourceView *nullSRV[1] = {nullptr};
+        deviceContext->PSSetShaderResources(0, 1, nullSRV);
+    }
 
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
@@ -251,6 +299,53 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     swapchain->Present(0, NULL);
 }
+
+void Graphics::CreatePixelArtResources() {
+    UINT scale = 1u << pixelArtScalePow;
+    UINT w = std::max(1u, windowWidth / scale);
+    UINT h = std::max(1u, windowHeight / scale);
+
+
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = w;
+    td.Height = h;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.SampleDesc.Quality = 0;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    td.CPUAccessFlags = 0;
+    td.MiscFlags = 0;
+
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> pixelArtTex;
+
+    pixelArtTex.Reset();
+    pixelArtRTV.Reset();
+    pixelArtSRV.Reset();
+
+    HRESULT hr = device->CreateTexture2D(&td, nullptr, pixelArtTex.GetAddressOf());
+    COM_ERROR_IF_FAILED(hr, "Failed to create pixel-art texture.");
+
+    hr = device->CreateRenderTargetView(pixelArtTex.Get(), nullptr, pixelArtRTV.GetAddressOf());
+    COM_ERROR_IF_FAILED(hr, "Failed to create pixel-art RTV.");
+
+    hr = device->CreateShaderResourceView(pixelArtTex.Get(), nullptr, pixelArtSRV.GetAddressOf());
+    COM_ERROR_IF_FAILED(hr, "Failed to create pixel-art SRV.");
+
+    // ViewPort
+    pixelArtViewport.TopLeftX = 0.0f;
+    pixelArtViewport.TopLeftY = 0.0f;
+    pixelArtViewport.Width = static_cast<float>(w);
+    pixelArtViewport.Height = static_cast<float>(h);
+    pixelArtViewport.MinDepth = 0.0f;
+    pixelArtViewport.MaxDepth = 1.0f;
+
+    pixelArtCB.data.LowResTexelSize = DX::XMFLOAT2(1.0f / w, 1.0f / h);
+    pixelArtCB.ApplyChanges();
+}
+
 
 bool Graphics::InitializeDirectX(HWND hwnd) {
     try {
@@ -455,6 +550,25 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         COM_ERROR_IF_FAILED(hr, "Failed to create comparison sampler state.");
 
 
+        hr = pixelArtCB.Initialize(device.Get(), deviceContext.Get());
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize pixelart buffer.");
+
+        pixelArtScalePow = 1;
+        CreatePixelArtResources();
+
+        D3D11_SAMPLER_DESC pointDesc{};
+        pointDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
+        pointDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+        pointDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+        pointDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+        pointDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
+        pointDesc.MinLOD = 0;
+        pointDesc.MaxLOD = D3D11_FLOAT32_MAX;
+
+        hr = device->CreateSamplerState(&pointDesc, samplerPoint.GetAddressOf());
+        COM_ERROR_IF_FAILED(hr, "Failed to create point sampler state.");
+
+
         return true;
     } catch (COMException &exception) {
         ErrorLogger::Log(exception);
@@ -648,6 +762,14 @@ bool Graphics::InitializeShaders() {
     program_pbr_inst.vs = vertexshader_inst.GetShader();
     program_pbr_inst.il = vertexshader_inst.GetInputLayout();
     program_pbr_inst.ps = ps_pbr.GetShader();
+
+    if (!ps_pixelart.Initialize(device, L"../shaders_bin/ps_pixelart.cso"))
+        return false;
+
+    program_pixelart.vs = vs_tonemap.GetShader();
+    program_pixelart.il = vs_tonemap.GetInputLayout();
+    program_pixelart.ps = ps_pixelart.GetShader();
+
 
     return true;
 }

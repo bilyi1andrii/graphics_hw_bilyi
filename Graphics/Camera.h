@@ -3,14 +3,20 @@
 
 #include "MotionObj.h"
 
+enum class ProjectionType {
+    Perspective,
+    Orthographic
+};
+
 class Camera : public MotionObj {
 public:
     Camera();
 
     void SetProjectionValues(float fovDegrees, float aspectRatio, float nearZ, float farZ);
+    void SetOrthographic(float width, float height, float nearZ, float farZ);
 
+    ProjectionType GetProjectionType() const { return projectionType; }
     const DX::XMMATRIX &GetViewMatrix() const;
-
     const DX::XMMATRIX &GetProjectionMatrix() const;
 
     void SetPosition(const DX::XMVECTOR &pos) override;
@@ -42,6 +48,7 @@ private:
 
     DX::XMMATRIX viewMatrix;
     DX::XMMATRIX projectionMatrix;
+    ProjectionType projectionType = ProjectionType::Perspective;
 };
 
 

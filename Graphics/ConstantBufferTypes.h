@@ -98,4 +98,14 @@ struct CB_PS_TonemapData {
     float Gamma;
 };
 
+struct CB_PS_PixelArtSettings
+{
+    float PaletteLevels;
+    float DitherStrength;
+    DX::XMFLOAT2 LowResTexelSize;
+    float SharpenStrength;
+    DX::XMFLOAT3 BaseColor;
+};
+
+
 #endif //D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H
