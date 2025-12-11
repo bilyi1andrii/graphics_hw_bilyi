@@ -1,10 +1,6 @@
-// ps_dog_etfFromTensor.hlsl
-
 Texture2D TensorTex : register(t0);
 SamplerState LinearSmp : register(s0);
 
-// Reuse same DOGParams cbuffer as other DOG passes
-// (slot & layout must match your C++ dogCB binding)
 cbuffer DOGParams : register(b1)
 {
     float2 TexelSize;

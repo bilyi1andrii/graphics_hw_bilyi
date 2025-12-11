@@ -1,51 +1,96 @@
 // ps_dog_finalXDoG.hlsl
 
-Texture2D InputTex : register(t0); // tonemapped or base color
-Texture2D EdgeTex : register(t1); // DoG/LIC scalar in .r
+Texture2D InputTex : register(t0); // tonemapped or base color (optional, currently unused)
+Texture2D EdgeTex  : register(t1); // DoG/LIC scalar in .r
 SamplerState LinearSmp : register(s0);
 
 cbuffer DOGParams : register(b1)
 {
     float2 TexelSize;
-    float SigmaC;
-    int KernelRadiusC;
+    float  SigmaC;
+    int    KernelRadiusC;
 
-    float SigmaE;
-    float SigmaM;
-    float SigmaA;
-    float K;
-    float Tau;
+    float  SigmaE;
+    float  SigmaM;
+    float  SigmaA;
+    float  K;
+    float  Tau;
 
-    float Phi;
-    float Epsilon;
-    int RadiusE;
-    int RadiusM;
+    // Reused as linear shaping for DoG -> grayscale
+    float  Phi;       // "contrast"
+    float  Epsilon;   // "offset"
+    int    RadiusE;
+    int    RadiusM;
+
+    // Palette controls
+    float  PaletteLevels;   // e.g. 4, 8, 16
+    float  DitherStrength;  // 0..1
+    float2 _padFinal;       // padding for alignment
 };
+
+// Bayer 4x4 matrix
+static const float Bayer4x4[16] = {
+     0.0,  8.0,  2.0, 10.0,
+    12.0,  4.0, 14.0,  6.0,
+     3.0, 11.0,  1.0,  9.0,
+    15.0,  7.0, 13.0,  5.0
+};
+
+float bayer4x4Threshold(int2 pixel)
+{
+    int x = pixel.x & 3;
+    int y = pixel.y & 3;
+    int index = y * 4 + x;
+    return Bayer4x4[index] / 16.0; // 0..1
+}
+
+// Quantize scalar v in [0,1] to N levels
+float quantizeScalar(float v, float levels)
+{
+    levels = max(levels, 2.0);
+    float step = 1.0 / (levels - 1.0);
+    return round(v * (levels - 1.0)) / (levels - 1.0);
+}
 
 struct VS_OUT
 {
     float4 pos : SV_POSITION;
-    float2 uv : TEXCOORD;
+    float2 uv  : TEXCOORD;
 };
-
-float xdog(float D, float phi, float epsilon)
-{
-    // XDoG mapping: (1 + tanh(phi * (D - epsilon))) / 2 → [0, 1]
-    return 0.5 * (1.0 + tanh(phi * (D - epsilon)));
-}
 
 float4 main(VS_OUT i) : SV_TARGET
 {
+    // 1) Read DoG/LIC response
     float D = EdgeTex.Sample(LinearSmp, i.uv).r;
+	float3 baseColor = InputTex.Sample(LinearSmp, i.uv).rgb;
 
-    // Sometimes edges are negative; often we want to invert sign here.
-    // Try both D and -D to see which one gives nice dark edges.
-    float edgeMask = xdog(-D, Phi, Epsilon); // NOTE: -D here
+    // 2) Map DoG value D -> base grayscale v in [0,1]
+    //    tweak Phi / Epsilon and optional inversion to taste
+    float v = 0.5 - (D - Epsilon) * Phi;
+    v = saturate(v);
 
-    // We want dark lines → invert mask
-    float lines = 1.0 - edgeMask;
+    // If edges are inverted (white lines, dark bg), flip:
+    // v = 1.0 - v;
 
-    // clamp and output grayscale
-    lines = saturate(lines);
-    return float4(lines.xxx, 1.0);
+    // 3) Bayer 4x4 dithering + scalar quantization
+    int2 pixelCoord = int2(i.pos.xy);
+
+    float levels = max(PaletteLevels, 2.0);
+    float step   = 1.0 / (levels - 1.0);
+
+    float threshold = bayer4x4Threshold(pixelCoord); // 0..1
+    float ditherOffset =
+        (threshold - 0.5) * step * DitherStrength;   // -step/2..+step/2
+
+    v = saturate(v + ditherOffset);
+
+    float q = quantizeScalar(v, levels); // quantized 0..1
+
+    // 4) Direct grayscale output
+    // If you want darker edges => use 1 - q
+    float g = 1.0 - q;   // dark edges, bright background
+    // float g = q;       // bright edges, dark background
+
+
+    return float4(g, g, g, 1.0);
 }

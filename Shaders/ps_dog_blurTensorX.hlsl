@@ -1,6 +1,4 @@
-// ps_dog_blurTensorX.hlsl
-
-Texture2D InputTensor : register(t0); // E,F,G stored in rgb
+Texture2D InputTensor : register(t0);
 SamplerState LinearSmp : register(s0);
 
 cbuffer DOGParams : register(b1)

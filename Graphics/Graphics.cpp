@@ -209,7 +209,7 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     ImGui::SliderFloat("Gamma", &ui.tonemapGamma, 1.0f, 3.0f);
 
-    static int PaletteLevels = 2;
+    static int PaletteLevels = 5;
     static float DitherStrength = 0.5f;
     static float SharpenStrength = 0.3f;
     static DX::XMFLOAT3 BaseColor = { 0.0f, 0.8f, 1.0f };
@@ -244,16 +244,18 @@ void Graphics::RenderFrame(RenderMode mode) {
     // normal DoG
     static float SigmaE = 1.0f;
     static float K      = 1.6f;
-    static float Tau    = 0.98f;
-    static int   RadiusE = 7;
+    static float Tau    = 10.0f;
+    static int   RadiusE = 4;
 
     // tangent LIC
     static float SigmaM  = 2.0f;
-    static int   RadiusM = 8;
+    static int   RadiusM = 6;
 
     // XDoG nonlinearity
     static float Phi      = 10.0f;   // steepness
-    static float Epsilon  = 0.0f;    // threshold around 0
+    static float Epsilon  = 0.6f;    // threshold around 0
+
+    static float SigmaA = 0.1f;
     ImGui::Checkbox("XDoG Edge Stylization", &enableXDoG);
 
     ImGui::SeparatorText("Tensor / ETF");
@@ -263,7 +265,7 @@ void Graphics::RenderFrame(RenderMode mode) {
     ImGui::SeparatorText("Normal DoG");
     ImGui::DragFloat("SigmaE", &SigmaE, 0.1f, 0.1f, 10.0f);
     ImGui::DragFloat("k (wide sigma mul)", &K, 0.1f, 1.1f, 3.0f);
-    ImGui::DragFloat("tau (DoG mix)", &Tau, 0.01f, 0.0f, 2.0f);
+    ImGui::DragFloat("tau (DoG mix)", &Tau, 1.0f, 0.0f, 70.0f);
     ImGui::SliderInt("RadiusE", &RadiusE, 1, 15);
 
     ImGui::SeparatorText("Tangent LIC");
@@ -273,6 +275,8 @@ void Graphics::RenderFrame(RenderMode mode) {
     ImGui::SeparatorText("XDoG Nonlinearity");
     ImGui::DragFloat("Phi", &Phi, 0.5f, 1.0f, 50.0f);
     ImGui::DragFloat("Epsilon", &Epsilon, 0.01f, -1.0f, 1.0f);
+
+    ImGui::DragFloat("SigmaA", &SigmaA, 0.01f, 0.1f, 1.0f);
 
     ImGui::End();
 
@@ -294,7 +298,7 @@ void Graphics::RenderFrame(RenderMode mode) {
     dogCB.data.KernelRadiusC = RadiusC;
     dogCB.data.SigmaE       = SigmaE;
     dogCB.data.SigmaM       = SigmaM;
-    dogCB.data.SigmaA       = 0.0f;    // if you later add a 2nd LIC pass
+    dogCB.data.SigmaA       =  SigmaA;    // if you later add a 2nd LIC pass
     dogCB.data.K            = K;
     dogCB.data.Tau          = Tau;
     dogCB.data.Phi          = Phi;
@@ -302,6 +306,22 @@ void Graphics::RenderFrame(RenderMode mode) {
     dogCB.data.RadiusE      = RadiusE;
     dogCB.data.RadiusM      = RadiusM;
     dogCB.ApplyChanges();
+
+    dogCBF.data.SigmaC       = SigmaC;
+    dogCBF.data.KernelRadiusC = RadiusC;
+    dogCBF.data.SigmaE       = SigmaE;
+    dogCBF.data.SigmaM       = SigmaM;
+    dogCBF.data.SigmaA       =  SigmaA;    // if you later add a 2nd LIC pass
+    dogCBF.data.K            = K;
+    dogCBF.data.Tau          = Tau;
+    dogCBF.data.RadiusE      = RadiusE;
+    dogCBF.data.RadiusM      = RadiusM;
+    dogCBF.data.PaletteLevels   = static_cast<float>(PaletteLevels);                 // start with 4 or 8
+    dogCBF.data.DitherStrength  = DitherStrength;                 // 0..1
+    // dogCBF.data.EdgeColor       = BaseColor;   // black
+    dogCBF.data.Phi             = Phi;                 // try 0.5–2.0 range
+    dogCBF.data.Epsilon         = Epsilon;                 // small tweaks around 0
+    dogCBF.ApplyChanges();
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     deviceContext->ClearRenderTargetView(hdrRTV.Get(), bgcolor);
@@ -329,6 +349,11 @@ void Graphics::RenderFrame(RenderMode mode) {
             ToneMapToTarget(renderTargetView.Get(), mainViewPort);
             break;
 
+            case PostFXMode::XDoG:
+            // full XDoG pipeline as post-process
+            RenderXDoGPostFX();
+            break;
+
         case PostFXMode::PixelArt:
             // your existing pixel art path (TonemapToTarget -> pixelArtRTV -> pixelArtSRV -> screen)
             deviceContext->ClearRenderTargetView(pixelArtRTV.Get(), bgcolor);
@@ -350,43 +375,8 @@ void Graphics::RenderFrame(RenderMode mode) {
         }
             break;
 
-        case PostFXMode::XDoG:
-            // full XDoG pipeline as post-process
-            RenderXDoGPostFX();
-            break;
     }
 
-    // if (debugShowTensor) {
-    //     RenderDOGTensorDebug();
-    // } else if (!enablePixelArt) {
-    //     // camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
-    //     //                            1000.0f);
-    //     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
-    //     ToneMapToTarget(renderTargetView.Get(), mainViewPort);
-    // } else {
-    //     // camera.SetOrthographic(20.0f, 20.0f * (windowHeight / (float)windowWidth), 0.1f, 1000.0f);
-    //
-    //     deviceContext->ClearRenderTargetView(pixelArtRTV.Get(), bgcolor);
-    //     ToneMapToTarget(pixelArtRTV.Get(), pixelArtViewport);
-    //
-    //     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
-    //     deviceContext->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), nullptr);
-    //     deviceContext->RSSetViewports(1, &mainViewPort);
-    //
-    //     program_pixelart.Bind(deviceContext.Get());
-    //     deviceContext->PSSetConstantBuffers(0, 1, pixelArtCB.GetAddressOf());
-    //
-    //
-    //     deviceContext->PSSetShaderResources(0, 1, pixelArtSRV.GetAddressOf());
-    //     deviceContext->PSSetSamplers(0, 1, samplerPoint.GetAddressOf());
-    //
-    //     deviceContext->IASetInputLayout(nullptr);
-    //     deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    //     deviceContext->Draw(3, 0);
-    //
-    //     ID3D11ShaderResourceView *nullSRV[1] = {nullptr};
-    //     deviceContext->PSSetShaderResources(0, 1, nullSRV);
-    // }
 
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
@@ -399,9 +389,6 @@ void Graphics::RenderFrame(RenderMode mode) {
 
 void Graphics::RenderXDoGPostFX() {
     ToneMapToTarget(xdogInputRTV.Get(), mainViewPort);
-
-    // deviceContext->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), nullptr);
-    // deviceContext->RSSetViewports(1, &mainViewPort);
 
     dogCB.data.TexelSize = DirectX::XMFLOAT2(
         1.0f / static_cast<float>(windowWidth),
@@ -499,6 +486,52 @@ void Graphics::RenderXDoGPostFX() {
         deviceContext->PSSetShaderResources(0, 2, nullSRVs);
     }
 
+
+    {
+        deviceContext->OMSetRenderTargets(1, pongRTV.GetAddressOf(), nullptr);
+
+        program_normalEDoG.Bind(deviceContext.Get());
+
+        ID3D11ShaderResourceView* srvs[2] = {
+            xdogInputSRV.Get(),   // t0
+            etfSRV.Get()          // t1
+        };
+        deviceContext->PSSetShaderResources(0, 2, srvs);
+
+        // wider sigma / radius
+        float sigmaEBase = dogCB.data.SigmaE;
+        dogCB.data.SigmaE  = sigmaEBase * dogCB.data.K;  // k * σ_e
+        // dogCB.data.RadiusE = /* radius for k*σ_e */;
+        dogCB.ApplyChanges();
+        deviceContext->PSSetConstantBuffers(1, 1, dogCB.GetAddressOf());
+
+        deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+        deviceContext->Draw(3, 0);
+
+        ID3D11ShaderResourceView* nullSRVs[2] = { nullptr, nullptr };
+        deviceContext->PSSetShaderResources(0, 2, nullSRVs);
+    }
+
+
+    {
+        deviceContext->OMSetRenderTargets(1, tensorRTV.GetAddressOf(), nullptr);
+
+        program_extDoG_Combine.Bind(deviceContext.Get());
+
+        ID3D11ShaderResourceView* srvs[2] = {
+            pingSRV.Get(),  // t0: small blur
+            pongSRV.Get()   // t1: large blur
+        };
+        deviceContext->PSSetShaderResources(0, 2, srvs);
+        deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+        deviceContext->PSSetConstantBuffers(1, 1, dogCB.GetAddressOf());
+
+        deviceContext->Draw(3, 0);
+
+        ID3D11ShaderResourceView* nullSRVs[2] = { nullptr, nullptr };
+        deviceContext->PSSetShaderResources(0, 2, nullSRVs);
+    }
+
     // Tangent LIC: pingSRV + etf -> pongRTV
     {
         deviceContext->OMSetRenderTargets(1, pongRTV.GetAddressOf(), nullptr);
@@ -506,8 +539,27 @@ void Graphics::RenderXDoGPostFX() {
         program_tangentLIC.Bind(deviceContext.Get());
 
         ID3D11ShaderResourceView* srvs[2] = {
-            pingSRV.Get(), // DoG result
+            tensorSRV.Get(), // DoG result
             etfSRV.Get()   // ETF
+        };
+        deviceContext->PSSetShaderResources(0, 2, srvs);
+        deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+        deviceContext->PSSetConstantBuffers(1, 1, dogCB.GetAddressOf());
+
+        deviceContext->Draw(3, 0);
+
+        ID3D11ShaderResourceView* nullSRVs[2] = { nullptr, nullptr };
+        deviceContext->PSSetShaderResources(0, 2, nullSRVs);
+    }
+
+    {
+        deviceContext->OMSetRenderTargets(1, pingRTV.GetAddressOf(), nullptr);
+
+        program_tangentLIC.Bind(deviceContext.Get());
+
+        ID3D11ShaderResourceView* srvs[2] = {
+            pongSRV.Get(), // LIC #1 result
+            etfSRV.Get()
         };
         deviceContext->PSSetShaderResources(0, 2, srvs);
         deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
@@ -527,11 +579,11 @@ void Graphics::RenderXDoGPostFX() {
 
         ID3D11ShaderResourceView* srvs[2] = {
             xdogInputSRV.Get(), // t0 base color
-            pongSRV.Get()       // t1 edge mask
+            pingSRV.Get()       // t1 edge mask
         };
         deviceContext->PSSetShaderResources(0, 2, srvs);
         deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
-        deviceContext->PSSetConstantBuffers(1, 1, dogCB.GetAddressOf());
+        deviceContext->PSSetConstantBuffers(1, 1, dogCBF.GetAddressOf());
 
         deviceContext->Draw(3, 0);
 
@@ -699,11 +751,17 @@ void Graphics::CreateDOGResources() {
     hr = dogCB.Initialize(device.Get(), deviceContext.Get());
     COM_ERROR_IF_FAILED(hr, "Failed to initialize DOG CB.");
 
+    hr = dogCBF.Initialize(device.Get(), deviceContext.Get());
+    COM_ERROR_IF_FAILED(hr, "Failed to initialize DOG FINAL CB.");
+
     dogCB.data.TexelSize = DX::XMFLOAT2(
         1.0f / static_cast<float>(windowWidth),
         1.0f / static_cast<float>(windowHeight)
         );
     dogCB.ApplyChanges();
+
+    dogCBF.data.TexelSize = dogCB.data.TexelSize;
+    dogCBF.ApplyChanges();
 }
 
 
@@ -1174,7 +1232,7 @@ bool Graphics::InitializeShaders() {
     program_visualizeETF.ps = ps_visualizeETF.GetShader();
     program_visualizeETF.il = nullptr;
 
-    if (!ps_normalEDoG.Initialize(device, L"../shaders_bin/ps_dog_normalEDoG.cso"))
+    if (!ps_normalEDoG.Initialize(device, L"../shaders_bin/ps_dog_gaussNormal.cso"))
         return false;
     if (!ps_tangentLIC.Initialize(device, L"../shaders_bin/ps_dog_tangentLIC.cso"))
         return false;
@@ -1193,6 +1251,16 @@ bool Graphics::InitializeShaders() {
     program_finalXDoG.vs = vs_tonemap.GetShader(); // same fullscreen VS
     program_finalXDoG.ps = ps_finalXDoG.GetShader();
     program_finalXDoG.il = nullptr;
+
+
+    if (!ps_extDoG_Combine.Initialize(device, L"../shaders_bin/ps_dog_extDoG_Combine.cso"))
+        return false;
+
+    program_extDoG_Combine.vs = vs_tonemap.GetShader(); // same fullscreen VS
+    program_extDoG_Combine.ps = ps_extDoG_Combine.GetShader();
+    program_extDoG_Combine.il = nullptr;
+
+
 
     return true;
 }

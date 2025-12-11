@@ -1,5 +1,3 @@
-// ps_dog_blurTensorY.hlsl
-
 Texture2D InputTensor : register(t0);
 SamplerState LinearSmp : register(s0);
 

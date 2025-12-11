@@ -225,7 +225,12 @@ private:
     PixelShader ps_finalXDoG;
     Program program_finalXDoG;
 
+    Program program_extDoG_Combine;
+    PixelShader ps_extDoG_Combine;
+
     PostFXMode postFxMode = PostFXMode::None;
+
+    ConstantBuffer<DOGParamsCPU> dogCBF;
 
 };
 

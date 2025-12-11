@@ -124,5 +124,28 @@ struct CB_PS_DOG {
     int   RadiusM;                 // radius for LIC kernel
 };
 
+struct DOGParamsCPU
+{
+    DirectX::XMFLOAT2 TexelSize;
+    float             SigmaC;
+    int               KernelRadiusC;
+
+    float SigmaE;
+    float SigmaM;
+    float SigmaA;
+    float K;
+    float Tau;
+
+    float Phi;
+    float Epsilon;
+    int   RadiusE;
+    int   RadiusM;
+
+    float PaletteLevels;   // NEW
+    float DitherStrength;  // NEW
+    // DirectX::XMFLOAT3 EdgeColor;  // NEW
+};
+
+
 
 #endif //D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H
