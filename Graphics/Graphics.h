@@ -232,6 +232,8 @@ private:
 
     ConstantBuffer<DOGParamsCPU> dogCBF;
 
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> paperRSV;
+
 };
 
 

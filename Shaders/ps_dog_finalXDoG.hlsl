@@ -25,7 +25,8 @@ cbuffer DOGParams : register(b1)
     // Palette controls
     float  PaletteLevels;   // e.g. 4, 8, 16
     float  DitherStrength;  // 0..1
-    float2 _padFinal;       // padding for alignment
+    float MidTone;
+    float PaperBlend;
 };
 
 // Bayer 4x4 matrix
@@ -90,7 +91,14 @@ float4 main(VS_OUT i) : SV_TARGET
     // If you want darker edges => use 1 - q
     float g = 1.0 - q;   // dark edges, bright background
     // float g = q;       // bright edges, dark background
+    // float3 finalColor = baseColor * g; // g = grayscale edge mask
 
+    // float3 finalColor = baseColor - (1.0 - g); // darken by edge strength
+    // finalColor = saturate(finalColor);
 
-    return float4(g, g, g, 1.0);
+    // float3 finalColor = lerp(baseColor, float3(0,0,0), 1.0 - g);
+
+    // return float4(finalColor, 1.0);
+    return float4(g, g, g, 1.0f);
+
 }

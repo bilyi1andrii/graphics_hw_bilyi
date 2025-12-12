@@ -256,34 +256,47 @@ void Graphics::RenderFrame(RenderMode mode) {
     static float Epsilon  = 0.6f;    // threshold around 0
 
     static float SigmaA = 0.1f;
+
+    static float MidTone = 0.4f;
+    static float PaperBlend = 0.5f;
+
+
     ImGui::Checkbox("XDoG Edge Stylization", &enableXDoG);
 
     ImGui::SeparatorText("Tensor / ETF");
-    ImGui::DragFloat("SigmaC (tensor blur)", &SigmaC, 0.1f, 0.1f, 10.0f);
+    ImGui::DragFloat("SigmaC (tensor blur)", &SigmaC, 0.1f, 0.1f, 40.0f);
     ImGui::SliderInt("RadiusC", &RadiusC, 1, 15);
 
     ImGui::SeparatorText("Normal DoG");
-    ImGui::DragFloat("SigmaE", &SigmaE, 0.1f, 0.1f, 10.0f);
-    ImGui::DragFloat("k (wide sigma mul)", &K, 0.1f, 1.1f, 3.0f);
+    ImGui::DragFloat("SigmaE", &SigmaE, 0.1f, 0.1f, 40.0f);
+    ImGui::DragFloat("k (wide sigma mul)", &K, 0.1f, 1.1f, 15.0f);
     ImGui::DragFloat("tau (DoG mix)", &Tau, 1.0f, 0.0f, 70.0f);
-    ImGui::SliderInt("RadiusE", &RadiusE, 1, 15);
+    ImGui::SliderInt("RadiusE", &RadiusE, 1, 30);
 
     ImGui::SeparatorText("Tangent LIC");
-    ImGui::DragFloat("SigmaM", &SigmaM, 0.1f, 0.1f, 10.0f);
+    ImGui::DragFloat("SigmaM", &SigmaM, 0.1f, 0.1f, 40.0f);
     ImGui::SliderInt("RadiusM", &RadiusM, 1, 30);
 
     ImGui::SeparatorText("XDoG Nonlinearity");
-    ImGui::DragFloat("Phi", &Phi, 0.5f, 1.0f, 50.0f);
+    ImGui::DragFloat("Phi", &Phi, 0.5f, 1.0f, 70.0f);
     ImGui::DragFloat("Epsilon", &Epsilon, 0.01f, -1.0f, 1.0f);
 
-    ImGui::DragFloat("SigmaA", &SigmaA, 0.01f, 0.1f, 1.0f);
+    ImGui::SeparatorText("Color Blending");
+    ImGui::DragFloat("MidTone", &MidTone, 0.01f, 0.0f, 1.0f);
+    ImGui::DragFloat("PaperBlend", &PaperBlend, 0.01f, 0.0f, 1.0f);
 
+    static float mx = 10.0f;
+    static float my = 10.0f;
+    ImGui::SeparatorText("Color Blending");
+    ImGui::DragFloat("MX", &mx, 0.01f, 1.0f, 40.0f);
+    ImGui::DragFloat("MY", &my, 0.01f, 1.0f, 40.0f);
     ImGui::End();
 
     girlie.SetPosition(ui.translationOffset[0], ui.translationOffset[1], ui.translationOffset[2]);
     lights.spots[spotLight].strength = ui.lightStrength;
     shadowSettingsBuffer.data.DepthBias = ui.shadowBias;
     shadowSettingsBuffer.data.ShadowMode = ui.shadowMode;
+
 
     geometry.submitGridDynamic(RenderMode::NonInstanced, girlie, girlieKeys, 1, 1, 0.0f, 0.0f);
     geometry.submitGridDynamic(RenderMode::NonInstanced, lights.spots[spotLight], spotLightKeys, 1, 1, 0.0f, 0.0f);
@@ -321,6 +334,8 @@ void Graphics::RenderFrame(RenderMode mode) {
     // dogCBF.data.EdgeColor       = BaseColor;   // black
     dogCBF.data.Phi             = Phi;                 // try 0.5–2.0 range
     dogCBF.data.Epsilon         = Epsilon;                 // small tweaks around 0
+    dogCBF.data.MidTone = MidTone;
+    dogCBF.data.PaperBlend = PaperBlend;
     dogCBF.ApplyChanges();
 
     float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -355,6 +370,7 @@ void Graphics::RenderFrame(RenderMode mode) {
             break;
 
         case PostFXMode::PixelArt:
+            camera.SetOrthographic(mx, my * (windowHeight / (float)windowWidth), 0.1f, 1000.0f);
             // your existing pixel art path (TonemapToTarget -> pixelArtRTV -> pixelArtSRV -> screen)
             deviceContext->ClearRenderTargetView(pixelArtRTV.Get(), bgcolor);
             ToneMapToTarget(pixelArtRTV.Get(), pixelArtViewport);
@@ -577,18 +593,21 @@ void Graphics::RenderXDoGPostFX() {
 
         program_finalXDoG.Bind(deviceContext.Get());
 
-        ID3D11ShaderResourceView* srvs[2] = {
+        ID3D11ShaderResourceView* srvs[3] = {
             xdogInputSRV.Get(), // t0 base color
-            pingSRV.Get()       // t1 edge mask
+            pingSRV.Get(),       // t1 edge mask
+            paperRSV.Get()
         };
-        deviceContext->PSSetShaderResources(0, 2, srvs);
+        deviceContext->PSSetShaderResources(0, 3, srvs);
         deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
         deviceContext->PSSetConstantBuffers(1, 1, dogCBF.GetAddressOf());
 
         deviceContext->Draw(3, 0);
 
-        ID3D11ShaderResourceView* nullSRVs[2] = { nullptr, nullptr };
-        deviceContext->PSSetShaderResources(0, 2, nullSRVs);
+        ID3D11ShaderResourceView* nullSRVs[3] = {
+            nullptr, nullptr, nullptr
+        };
+        deviceContext->PSSetShaderResources(0, 3, nullSRVs);
     }
 
 }
@@ -762,6 +781,21 @@ void Graphics::CreateDOGResources() {
 
     dogCBF.data.TexelSize = dogCB.data.TexelSize;
     dogCBF.ApplyChanges();
+
+    const wchar_t* hatchPath = L"../Data/Textures/cross-hatch.png";
+
+    // If you have a device context handy:
+    hr = DirectX::CreateWICTextureFromFile(
+        device.Get(),                 // ID3D11Device*
+        deviceContext.Get(),          // ID3D11DeviceContext* (can be nullptr)
+        hatchPath,
+        nullptr,                      // we don't need ID3D11Resource*
+        paperRSV.ReleaseAndGetAddressOf()
+    );
+
+    COM_ERROR_IF_FAILED(hr, "No paper!");
+
+
 }
 
 
@@ -1463,8 +1497,8 @@ bool Graphics::InitializeScene() {
         camera.SetProjectionValues(90.0f, static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
                                    1000.0f);
 
-        geometry.submitGridStatic(RenderMode::Instanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
-        geometry.submitGridStatic(RenderMode::Instanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
+        // geometry.submitGridStatic(RenderMode::Instanced, cube, cubeKeys, 10, 100, 2.5f, 2.6f);
+        // geometry.submitGridStatic(RenderMode::Instanced, amogus, amogusKeys, 20, 30, 2.5f, 2.6f);
 
         geometry.submitGridStatic(RenderMode::NonInstanced, lights.points[pointLightBlue], sphereKeysBlue, 1, 1, 0.0f,
                                   0.0f);
@@ -1546,7 +1580,7 @@ bool Graphics::InitializeScene() {
 
         misideKeys = geometry.RegisterModel(miside.GetModel());
 
-        miside.SetPosition(-4.0f, 0.0f, 10.0f);
+        miside.SetPosition(-6.0f, 0.0f, 10.0f);
         miside.SetScale(1.5f, 1.5f, 1.5f);
         geometry.submitSingle(misideKeys, miside);
 
@@ -1558,7 +1592,7 @@ bool Graphics::InitializeScene() {
 
         maomaoKeys = geometry.RegisterModel(maomao.GetModel());
 
-        maomao.SetPosition(4.0f, 0.0f, 10.0f);
+        maomao.SetPosition(5.0f, 0.0f, 10.0f);
         maomao.SetScale(1.5f, 1.5f, 1.5f);
         geometry.submitSingle(maomaoKeys, maomao);
 
@@ -1573,7 +1607,7 @@ bool Graphics::InitializeScene() {
 
         geometry.assignShadingModel(christmasSphereKeys, ShadingModel::PBR);
 
-        christmasSphere.SetPosition(12.0f, 1.5f, 10.0f);
+        christmasSphere.SetPosition(10.0f, 1.5f, 10.0f);
         christmasSphere.SetRotation(DX::XM_PIDIV2, 0.0f, 0.0f);
         geometry.submitSingle(christmasSphereKeys, christmasSphere);
 
@@ -1592,6 +1626,10 @@ bool Graphics::InitializeScene() {
 
         geometry.assignShadingModel(digitalCameraKeys, ShadingModel::PBR);
         geometry.submitSingle(digitalCameraKeys, digitalCamera);
+
+        amogus.SetPosition(20.0f, 0.0f, 10.0f);
+        amogus.SetScale(2.0f, 2.0f, 2.0f);
+        geometry.submitSingle(amogusKeys, amogus);
 
 
         return true;

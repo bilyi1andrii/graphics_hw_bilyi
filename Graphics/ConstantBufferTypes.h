@@ -132,18 +132,25 @@ struct DOGParamsCPU
 
     float SigmaE;
     float SigmaM;
+
     float SigmaA;
     float K;
     float Tau;
 
     float Phi;
+
     float Epsilon;
     int   RadiusE;
     int   RadiusM;
 
     float PaletteLevels;   // NEW
+
     float DitherStrength;  // NEW
     // DirectX::XMFLOAT3 EdgeColor;  // NEW
+    float MidTone;
+    float PaperBlend;
+
+
 };
 
 
