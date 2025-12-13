@@ -1,7 +1,5 @@
-// ps_dog_normalEDoG.hlsl
-
-Texture2D SrcTex  : register(t0); // tonemapped color
-Texture2D ETFTex  : register(t1); // tangent field (tx, ty)
+Texture2D SrcTex  : register(t0);
+Texture2D ETFTex  : register(t1);
 SamplerState LinearSmp : register(s0);
 
 cbuffer DOGParams : register(b1)
@@ -33,7 +31,6 @@ float luminance(float3 c)
     return dot(c, float3(0.299, 0.587, 0.114));
 }
 
-// simple helper
 float gaussian(float x, float sigma)
 {
     float s2 = sigma * sigma;
@@ -42,18 +39,11 @@ float gaussian(float x, float sigma)
 
 float4 main(VS_OUT i) : SV_TARGET
 {
-    // --- parameters for extended DoG (hardcoded for now) ---
-    // float sigma_e = 1.0;  // normal-direction sigma
-    // float k       = 1.6;  // wider Gaussian multiplier
-    // float tau     = 0.98; // edge strength balance
-    // int   radius  = 7;    // kernel radius in pixels
 
-    // Read ETF
     float2 t = ETFTex.Sample(LinearSmp, i.uv).xy;
     float lenT = length(t);
     if (lenT < 1e-4)
     {
-        // no meaningful direction, just fall back to standard DoG in Y
         t = float2(0.0, 1.0);
     }
     else
@@ -61,10 +51,8 @@ float4 main(VS_OUT i) : SV_TARGET
         t /= lenT;
     }
 
-    // normal direction (across edges)
     float2 n = float2(-t.y, t.x);
 
-    // convert to per-pixel UV step
     float2 stepDir = n;
     float maxComp = max(abs(stepDir.x), abs(stepDir.y));
     if (maxComp > 1e-5)
@@ -74,7 +62,6 @@ float4 main(VS_OUT i) : SV_TARGET
 
     float2 stepUV = stepDir * TexelSize;
 
-    // --- extended DoG accumulation ---
     float sum = 0.0;
     float wsum = 0.0;
 
@@ -96,14 +83,11 @@ float4 main(VS_OUT i) : SV_TARGET
         wsum += w;
     }
 
-    // normalize by sum of weights (can be negative for DoG, so use abs)
     float response = sum / max(abs(wsum), 1e-6);
 
-    // For now, just map response to [0,1] for debugging
-    // You can plug in the actual XDoG nonlinearity later.
-    float scale = 2.0;           // tweak by eye
+    float scale = 2.0;
     float v = 0.5 + 0.5 * response * scale;
     v = saturate(v);
 
-    return float4(v, v, v, 1.0); // alpha=1!
+    return float4(v, v, v, 1.0);
 }

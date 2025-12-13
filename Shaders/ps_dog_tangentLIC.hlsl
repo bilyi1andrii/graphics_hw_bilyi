@@ -1,7 +1,5 @@
-// ps_dog_tangentLIC.hlsl
-
-Texture2D DoGTex : register(t0); // result from normal EDoG
-Texture2D ETFTex : register(t1); // tangent field
+Texture2D DoGTex : register(t0);
+Texture2D ETFTex : register(t1);
 SamplerState LinearSmp : register(s0);
 
 cbuffer DOGParams : register(b1)
@@ -36,22 +34,18 @@ float gaussian(float x, float sigma)
 
 float4 main(VS_OUT i) : SV_TARGET
 {
-    // float sigma_m = 2.0;  // along-edge sigma
-    // int   radius  = 8;    // kernel radius in pixels
 
-    // Read ETF
     float2 t = ETFTex.Sample(LinearSmp, i.uv).xy;
     float lenT = length(t);
     if (lenT < 1e-4)
     {
-        t = float2(1.0, 0.0); // fallback direction
+        t = float2(1.0, 0.0);
     }
     else
     {
         t /= lenT;
     }
 
-    // convert t to per-pixel UV step
     float2 stepDir = t;
     float maxComp  = max(abs(stepDir.x), abs(stepDir.y));
     if (maxComp > 1e-5)

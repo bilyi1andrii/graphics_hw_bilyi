@@ -65,7 +65,6 @@ float4 main(VS_OUT i) : SV_TARGET
     float F = Gx * Gy;
     float G = Gy * Gy;
 
-    // Just visualize for now (normalized a bit)
     // float scale = 0.1; // tweak live if needed
     // float3 vis = float3(E, F, G) * scale;
 

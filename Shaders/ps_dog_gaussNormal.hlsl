@@ -1,6 +1,6 @@
 // ps_dog_gaussNormal.hlsl
-Texture2D SrcTex  : register(t0); // tonemapped color / DoG input
-Texture2D ETFTex  : register(t1); // tangent field (tx, ty)
+Texture2D SrcTex  : register(t0);
+Texture2D ETFTex  : register(t1);
 SamplerState LinearSmp : register(s0);
 
 cbuffer DOGParams : register(b1)
@@ -9,16 +9,16 @@ cbuffer DOGParams : register(b1)
     float  SigmaC;
     int    KernelRadiusC;
 
-    float  SigmaE;   // normal-direction sigma (σ_e)
-    float  SigmaM;   // LIC sigma (σ_m)
+    float  SigmaE;
+    float  SigmaM;
     float  SigmaA;
-    float  K;        // k multiplier for 2nd Gaussian
-    float  Tau;      // DoG inhibition strength (τ)
+    float  K;
+    float  Tau;
 
-    float  Phi;      // XDoG soft threshold steepness (φ)
-    float  Epsilon;  // XDoG threshold (ε)
-    int    RadiusE;  // kernel radius in pixels for normal blur
-    int    RadiusM;  // kernel radius in pixels for LIC
+    float  Phi;
+    float  Epsilon;
+    int    RadiusE;
+    int    RadiusM;
 };
 
 struct VS_OUT
@@ -40,12 +40,10 @@ float gaussian(float x, float sigma)
 
 float4 main(VS_OUT i) : SV_TARGET
 {
-    // --- read ETF and compute normal direction ---
     float2 t = ETFTex.Sample(LinearSmp, i.uv).xy;
     float lenT = length(t);
     if (lenT < 1e-4)
     {
-        // fallback if ETF is degenerate
         t = float2(0.0, 1.0);
     }
     else
@@ -53,10 +51,9 @@ float4 main(VS_OUT i) : SV_TARGET
         t /= lenT;
     }
 
-    // normal direction (across edges)
+
     float2 n = float2(-t.y, t.x);
 
-    // avoid huge UV steps on steep angles
     float2 stepDir = n;
     float maxComp = max(abs(stepDir.x), abs(stepDir.y));
     if (maxComp > 1e-5)
@@ -66,7 +63,6 @@ float4 main(VS_OUT i) : SV_TARGET
 
     float2 stepUV = stepDir * TexelSize;
 
-    // --- 1D Gaussian blur along normal (σ_e from cbuffer) ---
     float sum  = 0.0;
     float wsum = 0.0;
 
@@ -86,5 +82,5 @@ float4 main(VS_OUT i) : SV_TARGET
 
     float blur = sum / max(wsum, 1e-6);
 
-    return float4(blur, blur, blur, 1.0); // scalar blurred luminance
+    return float4(blur, blur, blur, 1.0);
 }

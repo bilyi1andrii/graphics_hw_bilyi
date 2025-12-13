@@ -36,7 +36,6 @@ float4 main(VS_OUT i) : SV_TARGET
     float3 sum = 0.0;
     float  wsum = 0.0;
 
-    // blur in Y
     for (int s = -KernelRadiusC; s <= KernelRadiusC; ++s)
     {
         float dist = (float)s;

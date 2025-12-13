@@ -1,5 +1,3 @@
-// ps_dog_visualizeTensor.hlsl
-
 Texture2D TensorTex : register(t0);
 SamplerState LinearSmp : register(s0);
 
@@ -16,11 +14,9 @@ float4 main(VS_OUT i) : SV_TARGET
     float F = t.y;
     float G = t.z;
 
-    // Simple visualization: gradient magnitude approximation
-    // |grad|^2 = Gx^2 + Gy^2; roughly trace of tensor
     float mag = sqrt(E + G);
-    // Optional tone mapping
-    float scale = 0.6; // tweak by eye
+
+    float scale = 0.6;
     float v = saturate(mag * scale);
 
     return float4(v, v, v, 1.0);
