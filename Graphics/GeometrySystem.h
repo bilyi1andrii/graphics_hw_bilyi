@@ -2,6 +2,7 @@
 #define MY_ENGINE_GEOMETRYSYSTEM_H
 
 #include <d3d11.h>
+#include <array>
 
 #include "Texture.h"
 #include "VertexBuffer.h"
@@ -34,13 +35,20 @@ struct Program {
     }
 };
 
+enum class ShadingModel : uint32_t { Blinn, PBR, EmissiveOnly, Count };
+
+
 struct Material {
     std::vector<Texture> textures;
     DX::XMFLOAT3 emissiveColor = {0, 0, 0};
     float emissiveStrength = 0.0f;
     float opacity = 1.0f;
 
-    bool hasEmissive() const { return emissiveStrength > 0.0f; }
+    float metallicFactor = 0.0f; // 0 = dielectric, 1 = metal
+    float roughnessFactor = 0.5f;
+    float aoFactor = 1.0f;
+
+    ShadingModel shadingModel = ShadingModel::Blinn;
 };
 
 using MaterialPred = std::function<bool(const Material &)>;
@@ -52,23 +60,12 @@ struct MeshGpu {
     UINT indexCount = 0;
 };
 
-struct MeshCPU {
-    std::vector<Vertex> vertices;
-    std::vector<DWORD> indices;
-};
-
-namespace ProceduralMesh {
-    MeshCPU Plane(float sizeX, float sizeZ, float tileU, float tileV);
-}
-
 
 struct BatchKey {
-    // ProgramHandle program;
     MeshGpu *mesh = nullptr;
     Material *material = nullptr;
 
     bool operator==(const BatchKey &o) const {
-        // program.vs == o.program.vs && program.ps == o.program.ps && program.il == o.program.il
         return mesh == o.mesh && material == o.material;
     }
 };
@@ -92,6 +89,9 @@ enum class RenderMode { Instanced, NonInstanced };
 
 enum class ObjectType { Static, Dynamic };
 
+using BucketList = std::vector<BatchBucket>;
+using BucketArray = std::array<BucketList, static_cast<size_t>(ShadingModel::Count)>;
+
 class GeometrySystem {
 public:
     GeometrySystem() = default;
@@ -113,7 +113,7 @@ public:
     void AddDynamic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
     void AddStatic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
 
-    void Render(RenderMode mode, Program &program, bool clearBuckets = true, MaterialPred pred = nullptr);
+    void Render(RenderMode mode, Program &program, ShadingModel sm);
 
     void AddTransparent(const BatchKey &key,
                         const DirectX::XMFLOAT4X4 &world);
@@ -122,12 +122,25 @@ public:
 
     void RenderTransparent(const DirectX::XMFLOAT3 &cameraPos, Program &program);
 
-    BatchKey RegisterCPU(ID3D11Device *in_device,
-                         const MeshCPU &meshCPU,
-                         ID3D11ShaderResourceView *albedoSRV);
+    // BatchKey RegisterCPU(ID3D11Device *in_device,
+    //                      const MeshCPU &meshCPU,
+    //                      ID3D11ShaderResourceView *albedoSRV);
+
+    void assignShadingModel(const std::vector<BatchKey> &keys, ShadingModel shadingModel);
+
+    template<size_t N>
+    static void clearBucketArray(std::array<std::vector<BatchBucket>, N> &arr) {
+        for (auto &v: arr)
+            v.clear();
+    }
+
+    void clearDynamic();
+
+    static ID3D11ShaderResourceView *findTexture(Material& mat, aiTextureType type);
 
     ConstantBuffer<ObjectCB> objectCB;
     ConstantBuffer<CB_PS_Material> materialCB;
+    ConstantBuffer<CB_PS_PBRMaterial> pbrMaterialCB;
 
 private:
     MeshGpu *makeMesh() {
@@ -141,10 +154,10 @@ private:
     }
 
     void destroyAll() {
-        bucketsInstancedDynamic.clear();
-        bucketsInstancedStatic.clear();
-        bucketsNonInstancedDynamic.clear();
-        bucketsNonInstancedStatic.clear();
+        clearBucketArray(bucketsInstancedDynamic);
+        clearBucketArray(bucketsInstancedStatic);
+        clearBucketArray(bucketsNonInstancedDynamic);
+        clearBucketArray(bucketsNonInstancedStatic);
 
         for (auto *p: meshPool) delete p;
         for (auto *p: materialPool) delete p;
@@ -152,10 +165,19 @@ private:
         materialPool.clear();
     }
 
-    std::vector<BatchBucket> &bucketsFor(RenderMode mode, ObjectType obj_type) {
+    std::vector<BatchBucket> &bucketsFor(RenderMode mode, ObjectType obj_type, ShadingModel sm) {
+        BucketArray *arr = nullptr;
+
         if (obj_type == ObjectType::Static)
-            return (mode == RenderMode::Instanced) ? bucketsInstancedStatic : bucketsNonInstancedStatic;
-        return (mode == RenderMode::Instanced) ? bucketsInstancedDynamic : bucketsNonInstancedDynamic;
+            arr = (mode == RenderMode::Instanced)
+                      ? &bucketsInstancedStatic
+                      : &bucketsNonInstancedStatic;
+        else {
+            arr = (mode == RenderMode::Instanced)
+                      ? &bucketsInstancedDynamic
+                      : &bucketsNonInstancedDynamic;
+        }
+        return (*arr)[static_cast<size_t>(sm)];
     }
 
     BatchBucket &getOrCreate(std::vector<BatchBucket> &list, const BatchKey &key);
@@ -193,10 +215,10 @@ private:
 
     InstanceBuffer<InstanceData> instanceBuffer;
 
-    std::vector<BatchBucket> bucketsInstancedDynamic;
-    std::vector<BatchBucket> bucketsNonInstancedDynamic;
-    std::vector<BatchBucket> bucketsInstancedStatic;
-    std::vector<BatchBucket> bucketsNonInstancedStatic;
+    BucketArray bucketsInstancedDynamic;
+    BucketArray bucketsNonInstancedDynamic;
+    BucketArray bucketsInstancedStatic;
+    BucketArray bucketsNonInstancedStatic;
 
     std::vector<TransparentItem> transparentNonInstanced;
 

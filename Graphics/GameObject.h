@@ -7,7 +7,7 @@
 class GameObject : public MotionObj {
 public:
     bool Initialize(const std::string &filePath, ID3D11Device *device, ID3D11DeviceContext *deviceContext,
-                    ConstantBuffer<CB_VS_vertexshader> &cb_vs_vertexshader);
+                    ConstantBuffer<CB_VS_vertexshader> &cb_vs_vertexshader, bool usePBRTextures = false);
 
 
     // void Draw(const DX::XMMATRIX &viewProjectionMatrix, UINT startIndex, UINT indexCount);

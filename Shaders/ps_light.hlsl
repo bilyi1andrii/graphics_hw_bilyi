@@ -11,6 +11,7 @@ struct PS_IN
     float4 pos : SV_POSITION;
     float2 uv : TEXCOORD;
     float3 inNormal : NORMAL;
+    float3 inTangent  : TANGENT;
     float3 inWorldPos : WORLD_POSITION;
 };
 

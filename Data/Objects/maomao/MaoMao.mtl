@@ -1,0 +1,91 @@
+# MaoMao fixed MTL — corrected for OBJ compatibility
+
+newmtl Body
+Ns 360.0
+Ka 1.0 1.0 1.0
+Kd 0.8 0.8 0.8
+Ks 0.5 0.5 0.5
+Ke 0.0 0.0 0.0
+Ni 1.5
+d 1.0
+illum 2
+map_Kd MaoMao_Body_BaseColor.png
+
+newmtl Clothes
+Ns 360.0
+Ka 1.0 1.0 1.0
+Kd 0.8 0.8 0.8
+Ks 0.5 0.5 0.5
+Ke 0.0 0.0 0.0
+Ni 1.5
+d 1.0
+illum 2
+map_Kd MaoMao_Clothes_BaseColor.png
+
+newmtl Eyes
+Ns 360.0
+Ka 1.0 1.0 1.0
+Kd 0.8 0.8 0.8
+Ks 0.5 0.5 0.5
+Ke 0.0 0.0 0.0
+Ni 1.5
+d 1.0
+illum 2
+map_Kd MaoMao_Face_BaseColor.png
+
+newmtl EyesInside
+Ns 360.0
+Ka 1.0 1.0 1.0
+Kd 0.8 0.8 0.8
+Ks 0.5 0.5 0.5
+Ke 0.0 0.0 0.0
+Ni 1.5
+d 1.0
+illum 2
+
+newmtl Face
+Ns 360.0
+Ka 1.0 1.0 1.0
+Kd 0.8 0.8 0.8
+Ks 0.5 0.5 0.5
+Ke 0.0 0.0 0.0
+Ni 1.5
+d 1.0
+illum 2
+map_Kd MaoMao_Face_BaseColor.png
+
+newmtl Hair
+Ns 360.0
+Ka 1.0 1.0 1.0
+Kd 0.8 0.8 0.8
+Ks 0.5 0.5 0.5
+Ke 0.0 0.0 0.0
+Ni 1.5
+d 1.0
+illum 2
+map_Kd MaoMao_Hair_BaseColor.png
+
+# This one was missing → now fixed
+newmtl OH_Outline_Material
+Ns 5.0
+Ka 0.0 0.0 0.0
+Kd 0.0 0.0 0.0
+Ks 0.0 0.0 0.0
+Ke 0.0 0.0 0.0
+Ni 1.0
+d 1.0
+illum 1
+# outline usually has no texture
+
+# Transparent material fixed — proper transparency
+newmtl Transparent
+Ns 360.0
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.0 0.0 0.0
+Ke 0.0 0.0 0.0
+Ni 1.0
+d 0.0
+Tr 1.0
+illum 1
+map_Kd MaoMao_Transparent_BaseColor.png

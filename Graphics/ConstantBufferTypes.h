@@ -35,9 +35,6 @@ struct ObjectCB {
     DX::XMFLOAT4X4 world;
 };
 
-// struct CB_PS_CameraPosition {
-//     DX::XMFLOAT3 position;
-// };
 
 struct CB_PS_Light {
     DX::XMFLOAT3 ambientColor;
@@ -73,6 +70,18 @@ struct CB_PS_Material {
     float opacity = 1.0f;
 };
 
+struct CB_PS_PBRMaterial {
+    DX::XMFLOAT3 albedo;
+    float metallic;
+
+    DX::XMFLOAT3 emissive;
+    float emissiveStrength;
+
+    float roughness;
+    float ao;
+    float opacity;
+};
+
 
 struct CB_PS_Shadow {
     UINT ShadowMode;
@@ -81,6 +90,69 @@ struct CB_PS_Shadow {
 
     DX::XMMATRIX lightViewProj;
 };
+
+
+struct CB_PS_TonemapData {
+    UINT TonemapMode;
+    float Exposure;
+    float Gamma;
+};
+
+struct CB_PS_PixelArtSettings
+{
+    float PaletteLevels;
+    float DitherStrength;
+    DX::XMFLOAT2 LowResTexelSize;
+    float SharpenStrength;
+    DX::XMFLOAT3 BaseColor;
+};
+
+struct CB_PS_DOG {
+    DirectX::XMFLOAT2 TexelSize;   // 8 bytes
+    float SigmaC;                  // tensor blur sigma (for ETF) – optional
+    int   KernelRadiusC;          // tensor blur radius
+
+    float SigmaE;                  // normal-direction sigma
+    float SigmaM;                  // tangent LIC sigma
+    float SigmaA;                  // optional extra along-edge smoothing sigma (second LIC pass)
+    float K;                       // DoG wide kernel multiplier (k)
+    float Tau;                     // DoG mixing weight tau
+
+    float Phi;                     // XDoG steepness
+    float Epsilon;                 // XDoG threshold
+    int   RadiusE;                 // radius for normal-direction kernel
+    int   RadiusM;                 // radius for LIC kernel
+};
+
+struct DOGParamsCPU
+{
+    DirectX::XMFLOAT2 TexelSize;
+    float             SigmaC;
+    int               KernelRadiusC;
+
+    float SigmaE;
+    float SigmaM;
+
+    float SigmaA;
+    float K;
+    float Tau;
+
+    float Phi;
+
+    float Epsilon;
+    int   RadiusE;
+    int   RadiusM;
+
+    float PaletteLevels;   // NEW
+
+    float DitherStrength;  // NEW
+    // DirectX::XMFLOAT3 EdgeColor;  // NEW
+    float MidTone;
+    float PaperBlend;
+
+
+};
+
 
 
 #endif //D3D11_TUTORIAL_CONSTANTBUFFERTYPES_H

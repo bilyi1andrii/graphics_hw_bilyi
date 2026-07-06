@@ -23,6 +23,16 @@ struct UiState {
     float translationOffset[3] = {0.0f, 5.0f, 50.0f};
     float shadowBias = 0.001f;
     int shadowMode = 0;
+    int tonemapMode = 7;
+    float tonemapExposureEV = 0;
+    float tonemapGamma = 2.2f;
+};
+
+enum class PostFXMode {
+    None = 0,
+    PixelArt,
+    XDoG
+    // later: others...
 };
 
 class Graphics {
@@ -44,8 +54,11 @@ public:
     GameObject amogus;
     GameObject girlie;
     GameObject argenti;
-    GameObject bocchi;
+    GameObject miside;
     GameObject maomao;
+    GameObject christmasSphere;
+    GameObject digitalCamera;
+    GameObject ground;
 
 private:
     bool InitializeDirectX(HWND hwnd);
@@ -56,6 +69,12 @@ private:
     void RenderMain(RenderMode mode);
     void RenderShadow();
     void RenderSkybox();
+    void ToneMapToTarget(ID3D11RenderTargetView *targetRTV, const D3D11_VIEWPORT &vp);
+
+    void CreatePixelArtResources();
+    void CreateDOGResources();
+
+    void RenderXDoGPostFX();
 
 
     Microsoft::WRL::ComPtr<ID3D11Device> device;
@@ -66,15 +85,25 @@ private:
     VertexShader vertexshader_inst;
     VertexShader vertexshader_not_inst;
     VertexShader vs_shadow_not_inst;
+    VertexShader vs_shadow_inst;
+    VertexShader vs_tonemap;
 
     PixelShader pixelshader_light;
     PixelShader pixelshader_nolight;
     PixelShader pixelshader_emissive;
+    PixelShader pixelshader_tonemap;
+    PixelShader ps_pbr;
 
     Program program_inst;
     Program program_not_inst;
     Program program_emissive;
     Program program_shadow;
+    Program program_shadow_inst;
+    Program program_tonemap;
+    Program program_pbr_not_inst;
+    Program program_pbr_inst;
+    Program program_pixelart;
+    PixelShader ps_pixelart;
 
     ConstantBuffer<CB_VS_vertexshader> constantBuffer;
     ConstantBuffer<CB_PS_Shadow> shadowSettingsBuffer;
@@ -104,11 +133,11 @@ private:
     std::vector<BatchKey> spotLightKeys;
 
     std::vector<BatchKey> argentiKeys;
-    std::vector<BatchKey> bocchiKeys;
+    std::vector<BatchKey> misideKeys;
     std::vector<BatchKey> maomaoKeys;
-
-    BatchKey groundKey{};
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> groundSRV;
+    std::vector<BatchKey> christmasSphereKeys;
+    std::vector<BatchKey> digitalCameraKeys;
+    std::vector<BatchKey> groundKeys{};
 
     GameObject square_red;
     std::vector<BatchKey> square_red_key;
@@ -134,6 +163,76 @@ private:
     VertexShader skyVS;
     PixelShader skyPS;
     Program program_sky;
+
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> hdrSRV;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> hdrRTV;
+    ConstantBuffer<CB_PS_TonemapData> tonemapCB;
+
+
+    // Pixel Art
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> pixelArtRTV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> pixelArtSRV;
+
+
+    D3D11_VIEWPORT pixelArtViewport{};
+
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> samplerPoint;
+
+    bool enablePixelArt = false;
+    int pixelArtScalePow = 2;
+
+    ConstantBuffer<CB_PS_PixelArtSettings> pixelArtCB;
+
+    // input LDR for xdog
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> xdogInputRTV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> xdogInputSRV;
+
+    // structure tensor
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> tensorRTV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> tensorSRV;
+
+    // ETF (edge tangent flow) texture
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> etfSRV;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> etfRTV;
+
+    // Generic ping-pong
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> pingRTV, pongRTV;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> pingSRV, pongSRV;
+
+    ConstantBuffer<CB_PS_DOG> dogCB;
+
+    PixelShader ps_gradTensor;
+    Program program_gradTensor;
+
+    PixelShader ps_blurTensorX;
+    PixelShader ps_blurTensorY;
+    Program program_blurTensorX;
+    Program program_blurTensorY;
+
+    PixelShader ps_visualizeTensor;
+    Program program_visualizeTensor;
+
+    Program program_etf;
+    Program program_visualizeETF;
+    PixelShader ps_visualizeETF;
+    PixelShader ps_etf;
+
+    PixelShader ps_normalEDoG;
+    PixelShader ps_tangentLIC;
+    Program program_normalEDoG;
+    Program program_tangentLIC;
+
+    PixelShader ps_finalXDoG;
+    Program program_finalXDoG;
+
+    Program program_extDoG_Combine;
+    PixelShader ps_extDoG_Combine;
+
+    PostFXMode postFxMode = PostFXMode::None;
+
+    ConstantBuffer<DOGParamsCPU> dogCBF;
+
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> paperRSV;
 
 };
 

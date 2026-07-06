@@ -25,6 +25,9 @@ bool GeometrySystem::Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx) {
 
         hr = materialCB.Initialize(device, deviceContext);
         COM_ERROR_IF_FAILED(hr, "Failed to initialize material CB.");
+
+        hr = pbrMaterialCB.Initialize(device, deviceContext);
+        COM_ERROR_IF_FAILED(hr, "Failed to initialize pbr material CB.");
     } catch (COMException &exception) {
         ErrorLogger::Log(exception);
         return false;
@@ -33,14 +36,13 @@ bool GeometrySystem::Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx) {
     return true;
 }
 
-static ID3D11ShaderResourceView *FindDiffuseSRV(Material &mat) {
-    for (auto &t: mat.textures) {
-        if (t.GetType() == aiTextureType_DIFFUSE) {
+ID3D11ShaderResourceView *GeometrySystem::findTexture(Material &mat, aiTextureType type) {
+    for (auto &t: mat.textures)
+        if (t.GetType() == type)
             return t.GetTextureResourceView();
-        }
-    }
     return nullptr;
 }
+
 
 std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model) {
     std::vector<BatchKey> out;
@@ -63,27 +65,12 @@ std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model) {
     return out;
 }
 
-BatchKey GeometrySystem::RegisterCPU(ID3D11Device *in_device,
-                                     const MeshCPU &meshCPU,
-                                     ID3D11ShaderResourceView *albedoSRV) {
-    VertexBuffer<Vertex> tmpVB;
-    tmpVB.Initialize(in_device, meshCPU.vertices.data(), (UINT) meshCPU.vertices.size());
-    IndexBuffer tmpIB;
-    tmpIB.Initialize(in_device, meshCPU.indices.data(), (UINT) meshCPU.indices.size());
-
-    MeshGpu *mesh = makeMesh();
-    mesh->vb = tmpVB.Get();
-    mesh->ib = tmpIB.Get();
-    mesh->indexCount = tmpIB.IndexCount();
-    mesh->transformMatrix = DX::XMMatrixIdentity();
-
-    Material *mat = makeMat();
-    Texture t;
-    t.SetFromSRV(albedoSRV);
-    mat->textures.push_back(t);
-
-    return BatchKey{mesh, mat};
+void GeometrySystem::assignShadingModel(const std::vector<BatchKey> &keys, ShadingModel shadingModel) {
+    for (auto &k: keys) {
+        k.material->shadingModel = shadingModel;
+    }
 }
+
 
 BatchBucket &GeometrySystem::getOrCreate(std::vector<BatchBucket> &list, const BatchKey &key) {
     for (auto &b: list) {
@@ -95,7 +82,8 @@ BatchBucket &GeometrySystem::getOrCreate(std::vector<BatchBucket> &list, const B
 
 void GeometrySystem::AddObject(RenderMode mode, ObjectType obj_type, const BatchKey &key,
                                const DirectX::XMFLOAT4X4 &world) {
-    auto &list = bucketsFor(mode, obj_type);
+    ShadingModel sm = key.material->shadingModel;
+    auto &list = bucketsFor(mode, obj_type, sm);
     auto &bucket = getOrCreate(list, key);
     bucket.instances.push_back({world});
 }
@@ -108,18 +96,20 @@ void GeometrySystem::AddStatic(RenderMode p, const BatchKey &k, const DX::XMFLOA
     AddObject(p, ObjectType::Static, k, w);
 }
 
+void GeometrySystem::clearDynamic() {
+    clearBucketArray(bucketsInstancedDynamic);
+    clearBucketArray(bucketsNonInstancedDynamic);
+}
 
-void GeometrySystem::Render(RenderMode mode, Program &program, bool clearBuckets, MaterialPred pred) {
-    auto &statics = bucketsFor(mode, ObjectType::Static);
-    auto &dynamics = bucketsFor(mode, ObjectType::Dynamic);
 
+void GeometrySystem::Render(RenderMode mode, Program &program, ShadingModel sm) {
+    ObjectType obj_types[2] = {ObjectType::Static, ObjectType::Dynamic};
     program.Bind(deviceContext);
 
-    auto renderList = [&](std::vector<BatchBucket> &list) {
-        for (auto &bucket: list) {
+    for (auto obj_type: obj_types) {
+        auto &buckets = bucketsFor(mode, obj_type, sm);
+        for (auto &bucket: buckets) {
             auto &key = bucket.key;
-
-            if (pred && !pred(*key.material)) continue;
 
             const UINT stride = sizeof(Vertex);
             const UINT offset = 0;
@@ -128,15 +118,34 @@ void GeometrySystem::Render(RenderMode mode, Program &program, bool clearBuckets
             deviceContext->IASetIndexBuffer(key.mesh->ib.Get(), DXGI_FORMAT_R32_UINT, 0);
             deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-            ID3D11ShaderResourceView *srv0 = FindDiffuseSRV(*key.material);
-            if (srv0)
-                deviceContext->PSSetShaderResources(0, 1, &srv0);
-            else {
-                ID3D11ShaderResourceView *nullSRV = nullptr;
-                deviceContext->PSSetShaderResources(0, 1, &nullSRV);
-            }
-            float emissiveStrength = key.material->emissiveStrength;
-            if (emissiveStrength > 0.0f) {
+            if (sm == ShadingModel::PBR) {
+                auto *albedoTex = findTexture(*key.material, aiTextureType_DIFFUSE); // or BASE_COLOR
+                auto *metallicTex = findTexture(*key.material, aiTextureType_METALNESS);
+                auto *roughTex = findTexture(*key.material, aiTextureType_DIFFUSE_ROUGHNESS);
+                auto *aoTex = findTexture(*key.material, aiTextureType_AMBIENT_OCCLUSION);
+                auto *normalTex = findTexture(*key.material, aiTextureType_NORMALS);
+
+                deviceContext->PSSetShaderResources(0, 1, &albedoTex);
+                deviceContext->PSSetShaderResources(2, 1, &metallicTex);
+                deviceContext->PSSetShaderResources(3, 1, &roughTex);
+                deviceContext->PSSetShaderResources(4, 1, &aoTex);
+                deviceContext->PSSetShaderResources(5, 1, &normalTex);
+
+                pbrMaterialCB.data.metallic = key.material->metallicFactor;
+                pbrMaterialCB.data.roughness = key.material->roughnessFactor;
+                pbrMaterialCB.data.ao = key.material->aoFactor;
+
+                pbrMaterialCB.ApplyChanges();
+                deviceContext->PSSetConstantBuffers(1, 1, pbrMaterialCB.GetAddressOf());
+            } else if (sm == ShadingModel::Blinn) {
+                ID3D11ShaderResourceView *srv0 = findTexture(*key.material, aiTextureType_DIFFUSE);
+                if (srv0)
+                    deviceContext->PSSetShaderResources(0, 1, &srv0);
+                else {
+                    ID3D11ShaderResourceView *nullSRV = nullptr;
+                    deviceContext->PSSetShaderResources(0, 1, &nullSRV);
+                }
+            } else if (sm == ShadingModel::EmissiveOnly) {
                 materialCB.data.emissiveColor = key.material->emissiveColor;
                 materialCB.data.emissiveStrength = key.material->emissiveStrength;
                 materialCB.ApplyChanges();
@@ -170,13 +179,7 @@ void GeometrySystem::Render(RenderMode mode, Program &program, bool clearBuckets
                 }
             }
         }
-    };
-    renderList(statics);
-    renderList(dynamics);
-
-
-    if (clearBuckets)
-        for (auto &b: dynamics) b.instances.clear();
+    }
 }
 
 
@@ -199,7 +202,7 @@ void GeometrySystem::AddTransparent(const BatchKey &key,
 void GeometrySystem::submitSingle(const std::vector<BatchKey> &keys, const GameObject &go) {
     DX::XMFLOAT4X4 worldT{};
 
-    for (auto & k: keys) {
+    for (auto &k: keys) {
         DX::XMMATRIX world = k.mesh->transformMatrix * go.GetWorldMatrix();
 
         XMStoreFloat4x4(&worldT, DX::XMMatrixTranspose(world));
@@ -236,7 +239,7 @@ void GeometrySystem::RenderTransparent(const DX::XMFLOAT3 &cameraPos, Program &p
         deviceContext->IASetIndexBuffer(key.mesh->ib.Get(), DXGI_FORMAT_R32_UINT, 0);
         deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-        ID3D11ShaderResourceView *srv0 = FindDiffuseSRV(*key.material);
+        auto *srv0 = findTexture(*key.material, aiTextureType_DIFFUSE);
         if (srv0)
             deviceContext->PSSetShaderResources(0, 1, &srv0);
         else {
@@ -255,6 +258,4 @@ void GeometrySystem::RenderTransparent(const DX::XMFLOAT3 &cameraPos, Program &p
 
         deviceContext->DrawIndexed(key.mesh->indexCount, 0, 0);
     }
-
 }
-

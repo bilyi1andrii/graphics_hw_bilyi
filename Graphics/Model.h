@@ -7,14 +7,16 @@ namespace DX = DirectX;
 class Model {
 public:
     bool Initialize(const std::string &filePath, ID3D11Device *device, ID3D11DeviceContext *deviceContext,
-                    ConstantBuffer<CB_VS_vertexshader> &cb_vs_vertexshader);
+                    ConstantBuffer<CB_VS_vertexshader> &cb_vs_vertexshader, bool usePBRTextures);
 
 
     void Draw(const DX::XMMATRIX &worldMatrix, const DX::XMMATRIX &viewProjectionMatrix);
 
     const std::vector<Mesh> &Meshes() const;
 
-    void SetSolidDiffuseColor(Color c);
+    void SetSolidDiffuseColor(const Color& c);
+
+    bool usePBR = false;
 
 private:
     std::vector<Mesh> meshes;

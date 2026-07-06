@@ -19,12 +19,15 @@ bool VertexShader::Initialize(Microsoft::WRL::ComPtr<ID3D11Device> &device, cons
         return false;
     }
 
-    hr = device->CreateInputLayout(layoutDesc, numElements, shader_buffer->GetBufferPointer(),
-                                   shader_buffer->GetBufferSize(), inputLayout.GetAddressOf());
 
-    if (FAILED(hr)) {
-        ErrorLogger::Log(hr, "Failed to create input layout.\n");
-        return false;
+    if (layoutDesc) {
+        hr = device->CreateInputLayout(layoutDesc, numElements, shader_buffer->GetBufferPointer(),
+                                  shader_buffer->GetBufferSize(), inputLayout.GetAddressOf());
+
+        if (FAILED(hr)) {
+            ErrorLogger::Log(hr, "Failed to create input layout.\n");
+            return false;
+        }
     }
 
     return true;
