@@ -57,12 +57,7 @@ else ()
     set(DXTK_ARCH "Win32")
 endif ()
 
-if (NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE Debug)
-endif ()
-set(DXTK_CFG "${CMAKE_BUILD_TYPE}")
-
-set(DXTK_LIB "${DIRECTXTK_ROOT}/lib/${DXTK_ARCH}/${DXTK_CFG}/DirectXTK.lib")
+set(DXTK_LIB "${DIRECTXTK_ROOT}/lib/${DXTK_ARCH}/$<CONFIG>/DirectXTK.lib")
 
 # Assimp Setup
 set(ASSIMP_ROOT "${CMAKE_CURRENT_LIST_DIR}/external/assimp")

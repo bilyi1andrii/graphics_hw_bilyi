@@ -45,8 +45,9 @@ Pixel Art: <br>
 
 ![](Data/Img/pixie_stars.png)
 
-Difference of Gaussians: <br>
 ![](Data/Img/girlie_dog.png)
+
+Difference of Gaussians: <br>
 
 ![](Data/Img/amongus_dog.png)
 
