@@ -58,3 +58,5 @@ CTestTestfile.cmake
 
 *.bak
 *.old
+
+imgui.ini

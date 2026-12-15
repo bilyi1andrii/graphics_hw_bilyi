@@ -1,5 +1,28 @@
+#include <filesystem>
 #include <fstream>
 #include "Engine.h"
+
+// Assets and shaders are loaded with paths relative to the project root
+// (Data/..., shaders_bin/...). The exe can live in cmake-build-*/ (Ninja) or
+// build/Debug/ (Visual Studio generator) and can be started from any folder,
+// so walk up from the exe's location and make the project root the working directory.
+static void SetWorkingDirectoryToProjectRoot() {
+    wchar_t exePath[MAX_PATH];
+    if (GetModuleFileNameW(nullptr, exePath, MAX_PATH) == 0)
+        return;
+
+    std::error_code ec;
+    for (std::filesystem::path dir = std::filesystem::path(exePath).parent_path();
+         !dir.empty(); dir = dir.parent_path()) {
+        if (std::filesystem::is_directory(dir / "Data", ec) &&
+            std::filesystem::is_directory(dir / "shaders_bin", ec)) {
+            std::filesystem::current_path(dir, ec);
+            return;
+        }
+        if (dir == dir.root_path())
+            break;
+    }
+}
 
 void SaveCSV(const std::string &path,
              const std::vector<double> &data) {
@@ -20,6 +43,8 @@ int APIENTRY wWinMain(HINSTANCE hIstance,
         ErrorLogger::Log(hr, "Failed to call CoInitialize.");
         return -1;
     }
+
+    SetWorkingDirectoryToProjectRoot();
 
     Engine engine;
     if (!engine.Initialize(hIstance, "Title", "MyWindowClass", 1280, 720))

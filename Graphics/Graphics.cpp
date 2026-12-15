@@ -776,7 +776,7 @@ void Graphics::CreateDOGResources() {
     dogCBF.data.TexelSize = dogCB.data.TexelSize;
     dogCBF.ApplyChanges();
 
-    const wchar_t *hatchPath = L"../Data/Textures/cross-hatch.png";
+    const wchar_t *hatchPath = L"Data/Textures/cross-hatch.png";
 
     // If you have a device context handy:
     hr = DirectX::CreateWICTextureFromFile(
@@ -969,7 +969,7 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
 
 
         spriteBatch = std::make_unique<DX::SpriteBatch>(deviceContext.Get());
-        spriteFont = std::make_unique<DX::SpriteFont>(device.Get(), L"../Data/Fonts/comic_sans_ms_16.spritefont");
+        spriteFont = std::make_unique<DX::SpriteFont>(device.Get(), L"Data/Fonts/comic_sans_ms_16.spritefont");
 
 
         // Shadow Initialization
@@ -1019,6 +1019,9 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
     } catch (COMException &exception) {
         ErrorLogger::Log(exception);
         return false;
+    } catch (const std::exception &exception) {
+        ErrorLogger::Log(exception.what());
+        return false;
     }
 }
 
@@ -1064,16 +1067,16 @@ bool Graphics::InitializeShaders() {
 
     UINT numElements = ARRAYSIZE(layout);
 
-    if (!vertexshader_inst.Initialize(device, L"../shaders_bin/vs_instanced.cso", layout, numElements))
+    if (!vertexshader_inst.Initialize(device, L"shaders_bin/vs_instanced.cso", layout, numElements))
         return false;
 
-    if (!pixelshader_light.Initialize(device, L"../shaders_bin/ps_light.cso"))
+    if (!pixelshader_light.Initialize(device, L"shaders_bin/ps_light.cso"))
         return false;
 
-    if (!pixelshader_nolight.Initialize(device, L"../shaders_bin/ps_nolight.cso"))
+    if (!pixelshader_nolight.Initialize(device, L"shaders_bin/ps_nolight.cso"))
         return false;
 
-    if (!pixelshader_emissive.Initialize(device, L"../shaders_bin/ps_emissive.cso"))
+    if (!pixelshader_emissive.Initialize(device, L"shaders_bin/ps_emissive.cso"))
         return false;
 
 
@@ -1102,7 +1105,7 @@ bool Graphics::InitializeShaders() {
 
     numElements = ARRAYSIZE(layoutNoInst);
 
-    if (!vertexshader_not_inst.Initialize(device, L"../shaders_bin/vs_not_instanced.cso", layoutNoInst,
+    if (!vertexshader_not_inst.Initialize(device, L"shaders_bin/vs_not_instanced.cso", layoutNoInst,
                                           numElements)) {
         ErrorLogger::Log("Failed to initialize vertex shader.");
         return false;
@@ -1126,7 +1129,7 @@ bool Graphics::InitializeShaders() {
 
     numElements = ARRAYSIZE(layoutShadowNotInst);
 
-    if (!vs_shadow_not_inst.Initialize(device, L"../shaders_bin/vs_shadow_not_inst.cso", layoutShadowNotInst,
+    if (!vs_shadow_not_inst.Initialize(device, L"shaders_bin/vs_shadow_not_inst.cso", layoutShadowNotInst,
                                        numElements))
         return false;
 
@@ -1143,10 +1146,10 @@ bool Graphics::InitializeShaders() {
 
     numElements = ARRAYSIZE(skyLayout);
 
-    if (!skyVS.Initialize(device, L"../shaders_bin/vs_sky.cso", skyLayout, numElements))
+    if (!skyVS.Initialize(device, L"shaders_bin/vs_sky.cso", skyLayout, numElements))
         return false;
 
-    if (!skyPS.Initialize(device, L"../shaders_bin/ps_sky.cso"))
+    if (!skyPS.Initialize(device, L"shaders_bin/ps_sky.cso"))
         return false;
 
     program_sky.vs = skyVS.GetShader();
@@ -1180,17 +1183,17 @@ bool Graphics::InitializeShaders() {
 
     numElements = ARRAYSIZE(layoutShadowInst);
 
-    if (!vs_shadow_inst.Initialize(device, L"../shaders_bin/vs_shadow_inst.cso", layoutShadowInst, numElements))
+    if (!vs_shadow_inst.Initialize(device, L"shaders_bin/vs_shadow_inst.cso", layoutShadowInst, numElements))
         return false;
 
     program_shadow_inst.vs = vs_shadow_inst.GetShader();
     program_shadow_inst.il = vs_shadow_inst.GetInputLayout();
     program_shadow_inst.ps = nullptr;
 
-    if (!vs_tonemap.Initialize(device, L"../shaders_bin/vs_tonemap.cso", nullptr, 0))
+    if (!vs_tonemap.Initialize(device, L"shaders_bin/vs_tonemap.cso", nullptr, 0))
         return false;
 
-    if (!pixelshader_tonemap.Initialize(device, L"../shaders_bin/ps_tonemap.cso"))
+    if (!pixelshader_tonemap.Initialize(device, L"shaders_bin/ps_tonemap.cso"))
         return false;
 
     program_tonemap.ps = pixelshader_tonemap.GetShader();
@@ -1198,7 +1201,7 @@ bool Graphics::InitializeShaders() {
     program_tonemap.il = nullptr;
 
 
-    if (!ps_pbr.Initialize(device, L"../shaders_bin/ps_pbr.cso"))
+    if (!ps_pbr.Initialize(device, L"shaders_bin/ps_pbr.cso"))
         return false;
 
     program_pbr_not_inst.vs = vertexshader_not_inst.GetShader();
@@ -1209,23 +1212,23 @@ bool Graphics::InitializeShaders() {
     program_pbr_inst.il = vertexshader_inst.GetInputLayout();
     program_pbr_inst.ps = ps_pbr.GetShader();
 
-    if (!ps_pixelart.Initialize(device, L"../shaders_bin/ps_pixelart.cso"))
+    if (!ps_pixelart.Initialize(device, L"shaders_bin/ps_pixelart.cso"))
         return false;
 
     program_pixelart.vs = vs_tonemap.GetShader();
     program_pixelart.il = vs_tonemap.GetInputLayout();
     program_pixelart.ps = ps_pixelart.GetShader();
 
-    if (!ps_gradTensor.Initialize(device, L"../shaders_bin/ps_dog_gradTensor.cso"))
+    if (!ps_gradTensor.Initialize(device, L"shaders_bin/ps_dog_gradTensor.cso"))
         return false;
 
     program_gradTensor.vs = vs_tonemap.GetShader();
     program_gradTensor.ps = ps_gradTensor.GetShader();
     program_gradTensor.il = nullptr;
 
-    if (!ps_blurTensorX.Initialize(device, L"../shaders_bin/ps_dog_blurTensorX.cso"))
+    if (!ps_blurTensorX.Initialize(device, L"shaders_bin/ps_dog_blurTensorX.cso"))
         return false;
-    if (!ps_blurTensorY.Initialize(device, L"../shaders_bin/ps_dog_blurTensorY.cso"))
+    if (!ps_blurTensorY.Initialize(device, L"shaders_bin/ps_dog_blurTensorY.cso"))
         return false;
 
     program_blurTensorX.vs = vs_tonemap.GetShader();
@@ -1236,30 +1239,30 @@ bool Graphics::InitializeShaders() {
     program_blurTensorY.ps = ps_blurTensorY.GetShader();
     program_blurTensorY.il = nullptr;
 
-    if (!ps_visualizeTensor.Initialize(device, L"../shaders_bin/ps_dog_visualizeTensor.cso"))
+    if (!ps_visualizeTensor.Initialize(device, L"shaders_bin/ps_dog_visualizeTensor.cso"))
         return false;
 
     program_visualizeTensor.vs = vs_tonemap.GetShader();
     program_visualizeTensor.ps = ps_visualizeTensor.GetShader();
     program_visualizeTensor.il = nullptr;
 
-    if (!ps_etf.Initialize(device, L"../shaders_bin/ps_dog_etfFromTensor.cso"))
+    if (!ps_etf.Initialize(device, L"shaders_bin/ps_dog_etfFromTensor.cso"))
         return false;
 
     program_etf.vs = vs_tonemap.GetShader(); // full-screen triangle VS
     program_etf.ps = ps_etf.GetShader();
     program_etf.il = nullptr;
 
-    if (!ps_visualizeETF.Initialize(device, L"../shaders_bin/ps_dog_visualizeETF.cso"))
+    if (!ps_visualizeETF.Initialize(device, L"shaders_bin/ps_dog_visualizeETF.cso"))
         return false;
 
     program_visualizeETF.vs = vs_tonemap.GetShader();
     program_visualizeETF.ps = ps_visualizeETF.GetShader();
     program_visualizeETF.il = nullptr;
 
-    if (!ps_normalEDoG.Initialize(device, L"../shaders_bin/ps_dog_gaussNormal.cso"))
+    if (!ps_normalEDoG.Initialize(device, L"shaders_bin/ps_dog_gaussNormal.cso"))
         return false;
-    if (!ps_tangentLIC.Initialize(device, L"../shaders_bin/ps_dog_tangentLIC.cso"))
+    if (!ps_tangentLIC.Initialize(device, L"shaders_bin/ps_dog_tangentLIC.cso"))
         return false;
 
     program_normalEDoG.vs = vs_tonemap.GetShader();
@@ -1270,7 +1273,7 @@ bool Graphics::InitializeShaders() {
     program_tangentLIC.ps = ps_tangentLIC.GetShader();
     program_tangentLIC.il = nullptr;
 
-    if (!ps_finalXDoG.Initialize(device, L"../shaders_bin/ps_dog_finalXDoG.cso"))
+    if (!ps_finalXDoG.Initialize(device, L"shaders_bin/ps_dog_finalXDoG.cso"))
         return false;
 
     program_finalXDoG.vs = vs_tonemap.GetShader(); // same fullscreen VS
@@ -1278,7 +1281,7 @@ bool Graphics::InitializeShaders() {
     program_finalXDoG.il = nullptr;
 
 
-    if (!ps_extDoG_Combine.Initialize(device, L"../shaders_bin/ps_dog_extDoG_Combine.cso"))
+    if (!ps_extDoG_Combine.Initialize(device, L"shaders_bin/ps_dog_extDoG_Combine.cso"))
         return false;
 
     program_extDoG_Combine.vs = vs_tonemap.GetShader(); // same fullscreen VS
@@ -1326,7 +1329,7 @@ bool Graphics::InitializeScene() {
         p.strength = 3.5f;
         p.atten = {1.0f, 0.045f, 0.0075f};
 
-        std::string filePath = "../Data/Objects/lightbulb/spheree.stl";
+        std::string filePath = "Data/Objects/lightbulb/spheree.stl";
         if (!p.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
@@ -1387,7 +1390,7 @@ bool Graphics::InitializeScene() {
         s.outerCos = cosf(DirectX::XMConvertToRadians(outerDeg));
         s.innerCos = std::max(s.innerCos, s.outerCos);
 
-        filePath = "../Data/Objects/flashlight/flashlight.obj";
+        filePath = "Data/Objects/flashlight/flashlight.obj";
         if (!s.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
@@ -1405,7 +1408,7 @@ bool Graphics::InitializeScene() {
         lights.spots.emplace_back(std::move(s));
 
         SpotLight s1 = s;
-        filePath = "../Data/Objects/lightbulb/spheree.stl";
+        filePath = "Data/Objects/lightbulb/spheree.stl";
         if (!s1.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
@@ -1428,7 +1431,7 @@ bool Graphics::InitializeScene() {
         geometry.assignShadingModel(sphereKeysGreen, ShadingModel::EmissiveOnly);
 
 
-        filePath = "../Data/Objects/cube_mine/Grass_Block.obj";
+        filePath = "Data/Objects/cube_mine/Grass_Block.obj";
 
         if (!cube.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
@@ -1442,7 +1445,7 @@ bool Graphics::InitializeScene() {
 
         cubeKeys = geometry.RegisterModel(cube.GetModel());
 
-        filePath = "../Data/Objects/among-us-astronaut-clay/amongus.obj";
+        filePath = "Data/Objects/among-us-astronaut-clay/amongus.obj";
 
         if (!amogus.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
             ErrorLogger::Log("Model of amogus loading failed!");
@@ -1455,7 +1458,7 @@ bool Graphics::InitializeScene() {
 
         geometry.assignShadingModel(amogusKeys, ShadingModel::PBR);
 
-        filePath = "../Data/Objects/girlie/final_v01.obj";
+        filePath = "Data/Objects/girlie/final_v01.obj";
 
         if (!girlie.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
@@ -1469,7 +1472,7 @@ bool Graphics::InitializeScene() {
         girlie.SetScale(0.2f, 0.2f, 0.2f);
 
 
-        filePath = "../Data/Objects/ground/ground.obj";
+        filePath = "Data/Objects/ground/ground.obj";
 
         if (!ground.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Failed to load ground model");
@@ -1499,7 +1502,7 @@ bool Graphics::InitializeScene() {
                                   0.0f);
 
 
-        filePath = "../Data/Objects/square/square.obj";
+        filePath = "Data/Objects/square/square.obj";
 
         if (!square_red.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
@@ -1537,12 +1540,12 @@ bool Graphics::InitializeScene() {
 
 
         std::wstring skyFiles[6] = {
-            L"../Data/skybox/autumn/px.png", // +X
-            L"../Data/skybox/autumn/nx.png", // -X
-            L"../Data/skybox/autumn/py.png", // +Y
-            L"../Data/skybox/autumn/ny.png", // -Y
-            L"../Data/skybox/autumn/pz.png", // +Z
-            L"../Data/skybox/autumn/nz.png" // -Z
+            L"Data/skybox/autumn/px.png", // +X
+            L"Data/skybox/autumn/nx.png", // -X
+            L"Data/skybox/autumn/py.png", // +Y
+            L"Data/skybox/autumn/ny.png", // -Y
+            L"Data/skybox/autumn/pz.png", // +Z
+            L"Data/skybox/autumn/nz.png" // -Z
         };
 
         if (!skybox.Initialize(device.Get(), deviceContext.Get(), skyFiles)) {
@@ -1550,7 +1553,7 @@ bool Graphics::InitializeScene() {
             return false;
         }
 
-        filePath = "../Data/Objects/argenti/untitledV5.fbx";
+        filePath = "Data/Objects/argenti/untitledV5.fbx";
         if (!argenti.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
@@ -1562,7 +1565,7 @@ bool Graphics::InitializeScene() {
         argenti.SetScale(1.5f, 1.5f, 1.5f);
         geometry.submitSingle(argentiKeys, argenti);
 
-        filePath = "../Data/Objects/miside/MitaSideGirl.fbx";
+        filePath = "Data/Objects/miside/MitaSideGirl.fbx";
         if (!miside.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
@@ -1574,7 +1577,7 @@ bool Graphics::InitializeScene() {
         miside.SetScale(1.5f, 1.5f, 1.5f);
         geometry.submitSingle(misideKeys, miside);
 
-        filePath = "../Data/Objects/maomao/MaoMao.obj";
+        filePath = "Data/Objects/maomao/MaoMao.obj";
         if (!maomao.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
@@ -1587,7 +1590,7 @@ bool Graphics::InitializeScene() {
         geometry.submitSingle(maomaoKeys, maomao);
 
 
-        filePath = "../Data/Objects/pokeball/pokeball.obj";
+        filePath = "Data/Objects/pokeball/pokeball.obj";
         if (!christmasSphere.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
             ErrorLogger::Log("Model loading failed!");
             return false;
@@ -1602,7 +1605,7 @@ bool Graphics::InitializeScene() {
         geometry.submitSingle(christmasSphereKeys, christmasSphere);
 
 
-        filePath = "../Data/Objects/digital_camera/camera.obj";
+        filePath = "Data/Objects/digital_camera/camera.obj";
 
         if (!digitalCamera.Initialize(filePath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
             ErrorLogger::Log("Model loading failed!");
@@ -1625,6 +1628,9 @@ bool Graphics::InitializeScene() {
         return true;
     } catch (COMException &exception) {
         ErrorLogger::Log(exception);
+        return false;
+    } catch (const std::exception &exception) {
+        ErrorLogger::Log(exception.what());
         return false;
     }
 }
