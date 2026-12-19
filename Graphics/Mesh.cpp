@@ -22,6 +22,7 @@ Mesh::Mesh(const Mesh &mesh) {
     textures = mesh.textures;
     transformMatrix = mesh.transformMatrix;
     opacity = mesh.opacity;
+    material = mesh.material;
 }
 
 void Mesh::SetSingleDiffuseTexture(const Texture &texture) {

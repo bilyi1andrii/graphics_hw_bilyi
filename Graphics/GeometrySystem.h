@@ -48,6 +48,8 @@ struct Material {
     float roughnessFactor = 0.5f;
     float aoFactor = 1.0f;
 
+    MeshMaterial gltf;
+
     ShadingModel shadingModel = ShadingModel::Blinn;
 };
 
@@ -113,7 +115,7 @@ public:
     void AddDynamic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
     void AddStatic(RenderMode mode, const BatchKey &key, const DX::XMFLOAT4X4 &world);
 
-    void Render(RenderMode mode, Program &program, ShadingModel sm);
+    void Render(RenderMode mode, Program &program, ShadingModel sm, const MaterialPred &pred = {});
 
     void AddTransparent(const BatchKey &key,
                         const DirectX::XMFLOAT4X4 &world);

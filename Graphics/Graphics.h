@@ -107,6 +107,9 @@ private:
     PixelShader pixelshader_emissive;
     PixelShader pixelshader_tonemap;
     PixelShader ps_pbr;
+    PixelShader ps_pbr_alpha;
+    PixelShader ps_shadow_alpha;
+    VertexShader vs_shadow_alpha_not_inst;
 
     Program program_inst;
     Program program_not_inst;
@@ -116,6 +119,9 @@ private:
     Program program_tonemap;
     Program program_pbr_not_inst;
     Program program_pbr_inst;
+    Program program_pbr_alpha_not_inst;
+    Program program_pbr_alpha_inst;
+    Program program_shadow_alpha;
     Program program_pixelart;
     PixelShader ps_pixelart;
 

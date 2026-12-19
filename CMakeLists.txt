@@ -116,7 +116,7 @@ foreach(SHADER ${ALL_SHADERS})
     add_custom_command(
             OUTPUT "${OUT_CSO}"
             COMMAND "${FXC_EXECUTABLE}" /T ${PROFILE} /E main ${SHADER_FLAGS} /Fo "${OUT_CSO}" "${SHADER}"
-            DEPENDS "${SHADER}"
+            DEPENDS "${SHADER}" ${ALL_SHADERS}
             COMMENT "Compiling ${PROFILE}: ${NAME_WE}.hlsl"
             VERBATIM
     )

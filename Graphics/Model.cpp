@@ -1,4 +1,5 @@
 #include "Model.h"
+#include <assimp/GltfMaterial.h>
 #include <filesystem>
 
 struct PbrRule {
@@ -51,8 +52,7 @@ void EnsurePbrDefaultMaps(std::vector<Texture> &textures, ID3D11Device *device) 
 void AttachPbrTexturesForMaterialByName(
     aiMaterial *material,
     const std::string &baseDir,
-    ID3D11Device *device,
-    ID3D11DeviceContext *ctx,
+    const std::function<Texture(const std::string &, aiTextureType)> &load,
     std::vector<Texture> &outTextures
 ) {
     aiString matName;
@@ -74,13 +74,15 @@ void AttachPbrTexturesForMaterialByName(
     };
 
     auto tryAdd = [&](aiTextureType type, const std::string &suffix) {
+        if (HasTextureOfType(outTextures, type))
+            return;
         for (auto ext: kExts) {
             std::string filename = prefix + suffix + ext;
             std::filesystem::path full = baseDir;
             full /= filename;
 
             if (std::filesystem::exists(full)) {
-                outTextures.emplace_back(device, ctx, full.string(), type);
+                outTextures.push_back(load(full.string(), type));
                 return;
             }
         }
@@ -141,7 +143,8 @@ bool Model::LoadModel(const std::string &filePath) {
 
     const aiScene *pScene = importer.ReadFile(filePath,
                                               aiProcess_Triangulate | // store in triagles if it is not
-                                              aiProcess_ConvertToLeftHanded); // left-handed coordinate system
+                                              aiProcess_ConvertToLeftHanded | // left-handed coordinate system
+                                              aiProcess_CalcTangentSpace);
 
     if (pScene == nullptr)
         return false;
@@ -193,6 +196,10 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &
             vertex.tangent = {1.0f, 0.0f, 0.0f};
         }
 
+        DX::XMVECTOR worldPos = DX::XMVector3TransformCoord(DX::XMLoadFloat3(&vertex.pos), transformMatrix);
+        DX::XMStoreFloat3(&boundsMin, DX::XMVectorMin(DX::XMLoadFloat3(&boundsMin), worldPos));
+        DX::XMStoreFloat3(&boundsMax, DX::XMVectorMax(DX::XMLoadFloat3(&boundsMax), worldPos));
+
         vertices.emplace_back(vertex);
     }
 
@@ -208,12 +215,14 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &
     std::vector<Texture> diffuseTextures = LoadMaterialTextures(material, aiTextureType_DIFFUSE, scene);
     textures.insert(textures.end(), diffuseTextures.begin(), diffuseTextures.end());
 
+    MeshMaterial meshMaterial;
     if (usePBR) {
+        LoadGltfMaps(material, scene, textures, meshMaterial);
+
         AttachPbrTexturesForMaterialByName(
             material,
             directory,
-            device,
-            deviceContext,
+            [this](const std::string &path, aiTextureType type) { return LoadTextureFile(path, type); },
             textures
         );
 
@@ -223,7 +232,46 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene, const DX::XMMATRIX &
     float opacity = 1.0f;
     material->Get(AI_MATKEY_OPACITY, opacity);
 
-    return Mesh{device, deviceContext, vertices, indices, textures, transformMatrix, opacity};
+    Mesh out{device, deviceContext, vertices, indices, textures, transformMatrix, opacity};
+    out.SetMaterial(meshMaterial);
+    return out;
+}
+
+// glTF materials: alpha mode, double-sided, normal map and the packed metallic-roughness map (Assimp keeps it as
+// an unknown texture), bound to both the metallic and the roughness slot.
+void Model::LoadGltfMaps(aiMaterial *material, const aiScene *scene, std::vector<Texture> &textures,
+                         MeshMaterial &meshMaterial) {
+    aiString alphaMode;
+    if (material->Get(AI_MATKEY_GLTF_ALPHAMODE, alphaMode) != AI_SUCCESS)
+        return;
+
+    if (std::string(alphaMode.C_Str()) == "MASK") {
+        meshMaterial.alphaCutoff = 0.5f;
+        material->Get(AI_MATKEY_GLTF_ALPHACUTOFF, meshMaterial.alphaCutoff);
+    }
+    int twoSided = 0;
+    if (material->Get(AI_MATKEY_TWOSIDED, twoSided) == AI_SUCCESS)
+        meshMaterial.doubleSided = twoSided != 0;
+
+    if (material->GetTextureCount(aiTextureType_NORMALS) > 0) {
+        std::vector<Texture> normal = LoadMaterialTextures(material, aiTextureType_NORMALS, scene);
+        textures.insert(textures.end(), normal.begin(), normal.end());
+    }
+    if (material->GetTextureCount(aiTextureType_UNKNOWN) > 0) {
+        Texture metallic = LoadMaterialTextures(material, aiTextureType_UNKNOWN, scene, aiTextureType_METALNESS).front();
+        Texture roughness;
+        roughness.SetFromSRV(metallic.GetTextureResourceView(), aiTextureType_DIFFUSE_ROUGHNESS);
+        textures.push_back(metallic);
+        textures.push_back(roughness);
+        meshMaterial.packedMetallicRoughness = true;
+    }
+}
+
+Texture Model::LoadTextureFile(const std::string &filePath, aiTextureType type) {
+    auto [it, inserted] = textureCache.try_emplace(filePath + '|' + std::to_string(type));
+    if (inserted)
+        it->second = Texture(device, deviceContext, filePath, type);
+    return it->second;
 }
 
 
@@ -260,7 +308,8 @@ TextureStorageType Model::DetermineTextureStorageType(const aiScene *pScene, aiM
 }
 
 std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextureType in_textureType,
-                                                 const aiScene *pScene) {
+                                                 const aiScene *pScene, aiTextureType storeAs) {
+    const aiTextureType type = storeAs == aiTextureType_NONE ? in_textureType : storeAs;
     std::vector<Texture> materialTextures;
     TextureStorageType storetype = TextureStorageType::Invalid;
     unsigned int textureCount = pMaterial->GetTextureCount(in_textureType);
@@ -297,7 +346,7 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
                         device, deviceContext,
                         reinterpret_cast<uint8_t *>(pScene->mTextures[index]->pcData),
                         pScene->mTextures[index]->mWidth,
-                        in_textureType
+                        type
                     );
                     materialTextures.push_back(embeddedIndexedTexture);
                     break;
@@ -308,16 +357,14 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
                         device, deviceContext,
                         reinterpret_cast<uint8_t *>(pTexture->pcData),
                         pTexture->mWidth,
-                        in_textureType
+                        type
                     );
                     materialTextures.push_back(embeddedTexture);
                     break;
                 }
                 case TextureStorageType::Disk: {
                     std::string filename = directory + '/' + path.C_Str();
-                    Texture diskTexture(device, deviceContext, filename, in_textureType);
-
-                    materialTextures.push_back(diskTexture);
+                    materialTextures.push_back(LoadTextureFile(filename, type));
                     break;
                 }
                 default: ;
@@ -328,7 +375,7 @@ std::vector<Texture> Model::LoadMaterialTextures(aiMaterial *pMaterial, aiTextur
         materialTextures.emplace_back(
             device,
             Colors::UnhandledTextureColor,
-            in_textureType
+            type
         );
     }
     return materialTextures;

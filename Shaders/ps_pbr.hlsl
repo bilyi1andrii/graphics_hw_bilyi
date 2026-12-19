@@ -78,6 +78,9 @@ cbuffer CB_PBRMaterial : register(b1)
     float aoInput;
 	float roughnessInput;
     float opacity;
+    uint packedMetallicRoughness;
+
+    float alphaCutoff;
 }
 
 
@@ -242,15 +245,31 @@ float ShadowDirectional(float3 worldPos, float3 N)
 
 }
 
-float4 main(PS_IN input) : SV_TARGET
+float4 main(PS_IN input, bool isFrontFace : SV_IsFrontFace) : SV_TARGET
 {
     float3 N = normalize(input.normal);
     float3 V = normalize(cameraPos - input.worldPos);
     float3 T = normalize(input.inTangent);
 
-    float3 albedo = AlbedoMap.Sample(objSamplerState, input.uv).rgb;
-    float metallic = MetallicMap.Sample(objSamplerState, input.uv).r;
-    float roughness = RoughMap.Sample(objSamplerState, input.uv).r;
+    float4 albedoSample = AlbedoMap.Sample(objSamplerState, input.uv);
+#ifdef ALPHA_TEST
+    clip(albedoSample.a - alphaCutoff);
+#endif
+    float3 albedo = albedoSample.rgb;
+
+    float metallic;
+    float roughness;
+    if (packedMetallicRoughness != 0)
+    {
+        float2 metallicRoughness = MetallicMap.Sample(objSamplerState, input.uv).bg;
+        metallic = metallicRoughness.x;
+        roughness = metallicRoughness.y;
+    }
+    else
+    {
+        metallic = MetallicMap.Sample(objSamplerState, input.uv).r;
+        roughness = RoughMap.Sample(objSamplerState, input.uv).r;
+    }
     float ao = AOMap.Sample(objSamplerState, input.uv).r;
 
     float3 B = normalize(cross(N, T));
@@ -261,7 +280,7 @@ float4 main(PS_IN input) : SV_TARGET
     // normalSample.y = -normalSample.y;
     float3x3 TBN = float3x3(T, B, N);
     float3 N_world = normalize(mul(normalSample, TBN));
-    N = N_world;
+    N = isFrontFace ? N_world : -N_world;
 
     metallic = saturate(metallic);
     roughness = saturate(roughness);

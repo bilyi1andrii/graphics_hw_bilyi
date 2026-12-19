@@ -80,6 +80,9 @@ struct CB_PS_PBRMaterial {
     float roughness;
     float ao;
     float opacity;
+    UINT packedMetallicRoughness;
+
+    float alphaCutoff;
 };
 
 

@@ -34,6 +34,18 @@ DX::XMMATRIX DirectionalLight::GetViewProjectionMatrix() const {
 }
 
 void DirectionalLight::CalcViewProj() {
+    if (fitRadius > 0.0f) {
+        // Sphere around the scene's box, so the view keeps its size whatever the light's direction
+        const DX::XMVECTOR center = DX::XMLoadFloat3(&fitCenter);
+        const DX::XMVECTOR dir = DX::XMVector3Normalize(XMLoadFloat3(&direction));
+        const DX::XMVECTOR up = fabsf(DX::XMVectorGetY(dir)) > 0.99f ? DX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f)
+                                                                      : DX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+        const DX::XMVECTOR eye = DX::XMVectorSubtract(center, DX::XMVectorScale(dir, fitRadius));
+        viewMatrix = DX::XMMatrixLookToLH(eye, dir, up);
+        projectionMatrix = DX::XMMatrixOrthographicLH(2.0f * fitRadius, 2.0f * fitRadius, 0.0f, 2.0f * fitRadius);
+        return;
+    }
+
     DX::XMVECTOR center = DX::XMVectorZero();
 
 

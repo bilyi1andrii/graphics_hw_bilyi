@@ -59,6 +59,7 @@ std::vector<BatchKey> GeometrySystem::RegisterModel(const Model &model) {
         auto mat = makeMat();
         mat->textures = m.GetTextures();
         mat->opacity = m.GetOpacity();
+        mat->gltf = m.GetMaterial();
 
         out.push_back(BatchKey{mesh, mat});
     }
@@ -102,7 +103,7 @@ void GeometrySystem::clearDynamic() {
 }
 
 
-void GeometrySystem::Render(RenderMode mode, Program &program, ShadingModel sm) {
+void GeometrySystem::Render(RenderMode mode, Program &program, ShadingModel sm, const MaterialPred &pred) {
     ObjectType obj_types[2] = {ObjectType::Static, ObjectType::Dynamic};
     program.Bind(deviceContext);
 
@@ -110,6 +111,8 @@ void GeometrySystem::Render(RenderMode mode, Program &program, ShadingModel sm) 
         auto &buckets = bucketsFor(mode, obj_type, sm);
         for (auto &bucket: buckets) {
             auto &key = bucket.key;
+            if (pred && !pred(*key.material))
+                continue;
 
             const UINT stride = sizeof(Vertex);
             const UINT offset = 0;
@@ -134,6 +137,8 @@ void GeometrySystem::Render(RenderMode mode, Program &program, ShadingModel sm) 
                 pbrMaterialCB.data.metallic = key.material->metallicFactor;
                 pbrMaterialCB.data.roughness = key.material->roughnessFactor;
                 pbrMaterialCB.data.ao = key.material->aoFactor;
+                pbrMaterialCB.data.packedMetallicRoughness = key.material->gltf.packedMetallicRoughness ? 1u : 0u;
+                pbrMaterialCB.data.alphaCutoff = key.material->gltf.alphaCutoff;
 
                 pbrMaterialCB.ApplyChanges();
                 deviceContext->PSSetConstantBuffers(1, 1, pbrMaterialCB.GetAddressOf());

@@ -108,14 +108,12 @@ float3 ACESFitted(float3 color, float exposure, float gamma)
 {
     color *= exposure;
 
-    color = mul(color, ACESInputMat);
+    color = mul(ACESInputMat, color);
 
     color = RRTAndODTFit(color);
 
-    color = mul(color, ACESOutputMat);
+    color = mul(ACESOutputMat, color);
     color = saturate(color);
-	float3 WhiteBalance = float3(1.3, 1.00, 1.3); // slightly boost R and B
-	color *= WhiteBalance;
     return ApplyGamma(color, gamma);
 }
 

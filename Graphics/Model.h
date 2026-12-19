@@ -2,6 +2,9 @@
 #define D3D11_TUTORIAL_MODEL_H
 
 #include "Mesh.h"
+#include <cfloat>
+#include <functional>
+#include <unordered_map>
 namespace DX = DirectX;
 
 class Model {
@@ -18,6 +21,9 @@ public:
 
     bool usePBR = false;
 
+    DX::XMFLOAT3 boundsMin{FLT_MAX, FLT_MAX, FLT_MAX};
+    DX::XMFLOAT3 boundsMax{-FLT_MAX, -FLT_MAX, -FLT_MAX};
+
 private:
     std::vector<Mesh> meshes;
 
@@ -30,7 +36,13 @@ private:
     static TextureStorageType DetermineTextureStorageType(const aiScene *pScene, aiMaterial *pMat, unsigned int index,
                                                           aiTextureType textureType);
 
-    std::vector<Texture> LoadMaterialTextures(aiMaterial *pMaterial, aiTextureType textureType, const aiScene *pScene);
+    std::vector<Texture> LoadMaterialTextures(aiMaterial *pMaterial, aiTextureType textureType, const aiScene *pScene,
+                                              aiTextureType storeAs = aiTextureType_NONE);
+
+    Texture LoadTextureFile(const std::string &filePath, aiTextureType type);
+
+    void LoadGltfMaps(aiMaterial *material, const aiScene *scene, std::vector<Texture> &textures,
+                      MeshMaterial &meshMaterial);
 
     static int GetTextureIndex(aiString *pStr);
 
@@ -39,6 +51,7 @@ private:
     ID3D11DeviceContext *deviceContext = nullptr;
     ConstantBuffer<CB_VS_vertexshader> *cb_vs_vertexshader = nullptr;
     std::string directory;
+    std::unordered_map<std::string, Texture> textureCache;
 };
 
 #endif //D3D11_TUTORIAL_MODEL_H

@@ -16,6 +16,9 @@ public:
     DX::XMFLOAT3 direction = {0, -1, 1};
     float lightStrength = 0.5f;
 
+    DX::XMFLOAT3 fitCenter{0, 0, 0};
+    float fitRadius = 0.0f; // 0 = fixed box around the origin
+
     const DX::XMMATRIX &GetViewMatrix() const;
     const DX::XMMATRIX &GetProjectionMatrix() const;
     DX::XMMATRIX GetViewProjectionMatrix() const;

@@ -12,6 +12,12 @@
 #include "Texture.h"
 
 
+struct MeshMaterial {
+    float alphaCutoff = 0.0f; // 0 = opaque
+    bool doubleSided = false;
+    bool packedMetallicRoughness = false; // metallic in blue, roughness in green
+};
+
 class Mesh {
 public:
     Mesh(ID3D11Device *device, ID3D11DeviceContext *deviceContext, std::vector<Vertex> &vertices,
@@ -27,6 +33,8 @@ public:
     UINT GetIndexCount() const { return indexbuffer.IndexCount(); }
     const std::vector<Texture> &GetTextures() const { return textures; }
     const float GetOpacity() const { return opacity; }
+    const MeshMaterial &GetMaterial() const { return material; }
+    void SetMaterial(const MeshMaterial &in_material) { material = in_material; }
 
     void SetSingleDiffuseTexture(const Texture& texture);
 
@@ -37,7 +45,7 @@ private:
     std::vector<Texture> textures;
     DX::XMMATRIX transformMatrix;
     float opacity;
-
+    MeshMaterial material;
 };
 
 

@@ -120,8 +120,21 @@ void Graphics::RenderMain(RenderMode mode) {
     geometry.Render(RenderMode::NonInstanced, program_not_inst, ShadingModel::Blinn);
     geometry.Render(RenderMode::Instanced, program_inst, ShadingModel::Blinn);
 
-    geometry.Render(RenderMode::NonInstanced, program_pbr_not_inst, ShadingModel::PBR);
-    geometry.Render(RenderMode::Instanced, program_pbr_inst, ShadingModel::PBR);
+    // Cut-out (glTF MASK) materials get the alpha-tested shader; double-sided ones are drawn without culling
+    for (bool twoSided: {false, true}) {
+        deviceContext->RSSetState(twoSided ? rasterizerStateCullNone.Get() : rasterizerState.Get());
+        const MaterialPred solid = [twoSided](const Material &m) {
+            return m.gltf.alphaCutoff == 0.0f && m.gltf.doubleSided == twoSided;
+        };
+        const MaterialPred cutOut = [twoSided](const Material &m) {
+            return m.gltf.alphaCutoff > 0.0f && m.gltf.doubleSided == twoSided;
+        };
+        geometry.Render(RenderMode::NonInstanced, program_pbr_not_inst, ShadingModel::PBR, solid);
+        geometry.Render(RenderMode::Instanced, program_pbr_inst, ShadingModel::PBR, solid);
+        geometry.Render(RenderMode::NonInstanced, program_pbr_alpha_not_inst, ShadingModel::PBR, cutOut);
+        geometry.Render(RenderMode::Instanced, program_pbr_alpha_inst, ShadingModel::PBR, cutOut);
+    }
+    deviceContext->RSSetState(rasterizerState.Get());
 
     // Emissive
     geometry.Render(RenderMode::NonInstanced, program_emissive, ShadingModel::EmissiveOnly);
@@ -152,7 +165,11 @@ void Graphics::RenderShadow() {
 
     geometry.Render(RenderMode::NonInstanced, program_shadow, ShadingModel::EmissiveOnly);
 
-    geometry.Render(RenderMode::NonInstanced, program_shadow, ShadingModel::PBR);
+    geometry.Render(RenderMode::NonInstanced, program_shadow, ShadingModel::PBR,
+                    [](const Material &m) { return m.gltf.alphaCutoff == 0.0f; });
+    deviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
+    geometry.Render(RenderMode::NonInstanced, program_shadow_alpha, ShadingModel::PBR,
+                    [](const Material &m) { return m.gltf.alphaCutoff > 0.0f; });
     geometry.Render(RenderMode::Instanced, program_shadow_inst, ShadingModel::PBR);
 
     shadowMap.End(hdrRTV.Get(), depthStencilView.Get(), mainViewPort);
@@ -1000,7 +1017,8 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
 
         //Create sampler description for sampler state
         D3D11_SAMPLER_DESC sampDesc = {};
-        sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        sampDesc.Filter = D3D11_FILTER_ANISOTROPIC;
+        sampDesc.MaxAnisotropy = 16;
         sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
         sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
         sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
@@ -1023,7 +1041,7 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
             mainViewPort = vp;
         }
 
-        if (!shadowMap.Initialize(device.Get(), deviceContext.Get(), 4096)) {
+        if (!shadowMap.Initialize(device.Get(), deviceContext.Get(), benchScene ? 2048 : 4096)) {
             ErrorLogger::Log("Failed to initialize shadow map.");
             return false;
         }
@@ -1255,6 +1273,24 @@ bool Graphics::InitializeShaders() {
     program_pbr_inst.il = vertexshader_inst.GetInputLayout();
     program_pbr_inst.ps = ps_pbr.GetShader();
 
+    if (!ps_pbr_alpha.Initialize(device, L"shaders_bin/ps_pbr_alpha_test.cso"))
+        return false;
+
+    program_pbr_alpha_not_inst = program_pbr_not_inst;
+    program_pbr_alpha_not_inst.ps = ps_pbr_alpha.GetShader();
+    program_pbr_alpha_inst = program_pbr_inst;
+    program_pbr_alpha_inst.ps = ps_pbr_alpha.GetShader();
+
+    if (!vs_shadow_alpha_not_inst.Initialize(device, L"shaders_bin/vs_shadow_alpha_not_inst.cso", layoutNoInst,
+                                             ARRAYSIZE(layoutNoInst)))
+        return false;
+    if (!ps_shadow_alpha.Initialize(device, L"shaders_bin/ps_shadow_alpha_test.cso"))
+        return false;
+
+    program_shadow_alpha.vs = vs_shadow_alpha_not_inst.GetShader();
+    program_shadow_alpha.il = vs_shadow_alpha_not_inst.GetInputLayout();
+    program_shadow_alpha.ps = ps_shadow_alpha.GetShader();
+
     if (!ps_pixelart.Initialize(device, L"shaders_bin/ps_pixelart.cso"))
         return false;
 
@@ -1342,6 +1378,12 @@ bool Graphics::InitializeBenchScene() {
         return false;
     }
     benchModelKeys = geometry.RegisterModel(benchModel.GetModel());
+
+    const Model &model = benchModel.GetModel();
+    const DX::XMVECTOR boundsMin = DX::XMLoadFloat3(&model.boundsMin);
+    const DX::XMVECTOR boundsMax = DX::XMLoadFloat3(&model.boundsMax);
+    DX::XMStoreFloat3(&lights.directional.fitCenter, DX::XMVectorScale(DX::XMVectorAdd(boundsMin, boundsMax), 0.5f));
+    lights.directional.fitRadius = 0.5f * DX::XMVectorGetX(DX::XMVector3Length(DX::XMVectorSubtract(boundsMax, boundsMin)));
     geometry.assignShadingModel(benchModelKeys, ShadingModel::PBR);
     geometry.submitSingle(benchModelKeys, benchModel);
 
