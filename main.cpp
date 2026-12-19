@@ -35,7 +35,9 @@ void SaveCSV(const std::string &path,
         f << i << "," << data[i] << "\n";
 }
 
-// bench mode: --model FILE --camera EX,EY,EZ,TX,TY,TZ [--fov DEG] [--sun DX,DY,DZ,S]; no arguments: the sandbox scene
+// bench modes: --model FILE --camera EX,EY,EZ,TX,TY,TZ [--fov DEG] [--sun DX,DY,DZ,S] (one model)
+//              --model FILE --count N [--instanced 1|0] [--fov DEG] (a grid of N copies, unlit, no shadows)
+// no arguments: the sandbox scene
 static std::optional<BenchScene> ParseBenchScene(bool &valid) {
     int argc = 0;
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -57,6 +59,11 @@ static std::optional<BenchScene> ParseBenchScene(bool &valid) {
             scene.sun = sun;
         } else if (arg == L"--fov") {
             valid = swscanf_s(value.c_str(), L"%f", &scene.fovDegrees) == 1;
+        } else if (arg == L"--count") {
+            valid = swscanf_s(value.c_str(), L"%d", &scene.gridCount) == 1 && scene.gridCount > 0;
+        } else if (arg == L"--instanced") {
+            valid = value == L"1" || value == L"0";
+            scene.instanced = value == L"1";
         } else {
             valid = false;
         }
@@ -64,7 +71,8 @@ static std::optional<BenchScene> ParseBenchScene(bool &valid) {
     LocalFree(argv);
     if (argc == 1)
         return std::nullopt;
-    valid = valid && !scene.modelPath.empty() && hasCamera;
+    const bool grid = scene.gridCount > 0;
+    valid = valid && !scene.modelPath.empty() && hasCamera != grid && !(grid && scene.sun);
     return valid ? std::optional(scene) : std::nullopt;
 }
 
@@ -85,7 +93,8 @@ int APIENTRY wWinMain(HINSTANCE hIstance,
     bool validArgs = true;
     const std::optional<BenchScene> benchScene = ParseBenchScene(validArgs);
     if (!validArgs) {
-        ErrorLogger::Log("Usage: --model FILE --camera EX,EY,EZ,TX,TY,TZ [--fov DEG] [--sun DX,DY,DZ,S]");
+        ErrorLogger::Log("Usage: --model FILE --camera EX,EY,EZ,TX,TY,TZ [--fov DEG] [--sun DX,DY,DZ,S]\n"
+                         "       --model FILE --count N [--instanced 1|0] [--fov DEG]");
         return 2;
     }
 
@@ -98,7 +107,7 @@ int APIENTRY wWinMain(HINSTANCE hIstance,
     int samples = 0;
     const int maxSamples = 500;
 
-    engine.renderMode = RenderMode::Instanced;
+    engine.renderMode = benchScene && !benchScene->instanced ? RenderMode::NonInstanced : RenderMode::Instanced;
 
     while (engine.ProcessMessages()) {
         engine.frameTimer.Restart();

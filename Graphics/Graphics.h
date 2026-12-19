@@ -30,9 +30,12 @@ struct UiState {
     float tonemapGamma = 2.2f;
 };
 
-// One model at a fixed camera, lit by the sun only, for benchmarks against other engines.
+// One model at a fixed camera, lit by the sun only, for benchmarks against other engines; or, with gridCount, a
+// square grid of copies of the model, drawn unlit and without shadows (the DX12 bench's cube grid).
 struct BenchScene {
     std::string modelPath;
+    int gridCount = 0;
+    bool instanced = true;
     DX::XMFLOAT3 eye{};    // model file's coordinates
     DX::XMFLOAT3 target{}; // model file's coordinates
     float fovDegrees = 45.0f; // vertical
@@ -76,6 +79,7 @@ private:
     bool InitializeShaders();
     bool InitializeScene();
     bool InitializeBenchScene();
+    bool InitializeBenchGrid();
 
     void RenderBenchFrame(RenderMode mode);
     void RenderFPS();
@@ -147,6 +151,8 @@ private:
     std::optional<BenchScene> benchScene;
     GameObject benchModel;
     std::vector<BatchKey> benchModelKeys;
+    DX::XMFLOAT4X4 benchGridBase{};
+    int benchGridSide = 0;
 
     std::vector<BatchKey> cubeKeys;
     std::vector<BatchKey> amogusKeys;

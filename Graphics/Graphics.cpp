@@ -1,6 +1,11 @@
 #include "Graphics.h"
+#include <algorithm>
 #include <dxgi1_5.h>
 #include <filesystem>
+
+static constexpr float kBenchGridObjectSize = 2.0f;
+static constexpr float kBenchGridSpacing = 3.0f;
+static constexpr float kBenchGridHeight = -4.0f;
 
 static bool TearingSupported() {
     Microsoft::WRL::ComPtr<IDXGIFactory5> factory;
@@ -446,7 +451,11 @@ void Graphics::RenderBenchFrame(RenderMode mode) {
     deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
     deviceContext->OMSetRenderTargets(1, hdrRTV.GetAddressOf(), depthStencilView.Get());
 
-    RenderShadow();
+    if (benchScene->gridCount > 0)
+        geometry.submitGridDynamic(mode, DX::XMLoadFloat4x4(&benchGridBase), benchModelKeys, benchGridSide,
+                                   benchGridSide, kBenchGridSpacing, kBenchGridSpacing);
+    else
+        RenderShadow();
     RenderMain(mode);
 
     deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
@@ -1378,6 +1387,8 @@ bool Graphics::InitializeBenchScene() {
         return false;
     }
     benchModelKeys = geometry.RegisterModel(benchModel.GetModel());
+    if (benchScene->gridCount > 0)
+        return InitializeBenchGrid();
 
     const Model &model = benchModel.GetModel();
     const DX::XMVECTOR boundsMin = DX::XMLoadFloat3(&model.boundsMin);
@@ -1398,6 +1409,36 @@ bool Graphics::InitializeBenchScene() {
     }
     camera.SetProjectionValues(benchScene->fovDegrees,
                                static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.01f, 1000.0f);
+    return true;
+}
+
+// The DX12 bench's cube grid (StressGrid, FitToCell, GridSide): copies of the model with its largest side scaled to
+// kBenchGridObjectSize, centred kBenchGridSpacing apart at y = kBenchGridHeight, drawn unlit, seen from the first pose
+// of the DX12 bench's camera path.
+bool Graphics::InitializeBenchGrid() {
+    const Model &model = benchModel.GetModel();
+    const DX::XMFLOAT3 &lo = model.boundsMin;
+    const DX::XMFLOAT3 &hi = model.boundsMax;
+    const float largest = std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z});
+    const float scale = kBenchGridObjectSize / largest;
+    DX::XMStoreFloat4x4(&benchGridBase,
+                        DX::XMMatrixTranslation(-(lo.x + hi.x) * 0.5f, -(lo.y + hi.y) * 0.5f, -(lo.z + hi.z) * 0.5f) *
+                        DX::XMMatrixScaling(scale, scale, scale) *
+                        DX::XMMatrixTranslation(0.0f, kBenchGridHeight, 0.0f));
+    while (benchGridSide * benchGridSide < benchScene->gridCount)
+        ++benchGridSide;
+
+    program_inst.ps = pixelshader_nolight.GetShader();
+    program_not_inst.ps = pixelshader_nolight.GetShader();
+
+    const float extent = static_cast<float>(benchGridSide - 1) * kBenchGridSpacing + kBenchGridObjectSize;
+    const float radius = 0.75f * extent + 10.0f;
+    const float height = kBenchGridHeight + 0.4f * extent + 10.0f;
+    camera.SetPosition(radius, height, 0.0f);
+    camera.SetLookAtPos({0.0f, kBenchGridHeight, 0.0f});
+    camera.SetProjectionValues(benchScene->fovDegrees,
+                               static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.1f,
+                               std::max(1000.0f, 2.0f * extent + 100.0f));
     return true;
 }
 

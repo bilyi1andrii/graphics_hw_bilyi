@@ -107,6 +107,8 @@ public:
     void submitGridStatic(RenderMode mode, const GameObject &go, const std::vector<BatchKey> &keys,
                           int rows, int cols, float spacingX,
                           float spacingZ);
+    void submitGridDynamic(RenderMode mode, DX::FXMMATRIX base, const std::vector<BatchKey> &keys,
+                           int rows, int cols, float spacingX, float spacingZ);
 
     bool Initialize(ID3D11Device *dev, ID3D11DeviceContext *ctx);
 
@@ -137,6 +139,7 @@ public:
     }
 
     void clearDynamic();
+    void recycleBuckets(BucketArray &arr);
 
     static ID3D11ShaderResourceView *findTexture(Material& mat, aiTextureType type);
 
@@ -188,9 +191,8 @@ private:
 
 
     template<class AddFunc>
-    static void submitGrid(const GameObject &go, const std::vector<BatchKey> &keys, int rows, int cols,
+    static void submitGrid(DX::FXMMATRIX base, const std::vector<BatchKey> &keys, int rows, int cols,
                            float spacingX, float spacingZ, AddFunc &&add_func) {
-        const DX::XMMATRIX base = go.GetWorldMatrix();
         const float cx = (static_cast<float>(cols) - 1) * 0.5f;
         const float cz = (static_cast<float>(rows) - 1) * 0.5f;
 
@@ -223,6 +225,8 @@ private:
     BucketArray bucketsNonInstancedStatic;
 
     std::vector<TransparentItem> transparentNonInstanced;
+    // instance vectors of last frame's dynamic buckets, reused with their capacity
+    std::vector<std::vector<InstanceData>> spareInstances;
 
     std::vector<MeshGpu *> meshPool;
     std::vector<Material *> materialPool;

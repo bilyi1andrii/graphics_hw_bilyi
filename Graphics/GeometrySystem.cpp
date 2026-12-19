@@ -3,13 +3,18 @@
 
 void GeometrySystem::submitGridDynamic(RenderMode path, const GameObject &go, const std::vector<BatchKey> &keys,
                                        int rows, int cols, float spacingX, float spacingZ) {
-    submitGrid(go, keys, rows, cols, spacingX, spacingZ,
+    submitGridDynamic(path, go.GetWorldMatrix(), keys, rows, cols, spacingX, spacingZ);
+}
+
+void GeometrySystem::submitGridDynamic(RenderMode path, DX::FXMMATRIX base, const std::vector<BatchKey> &keys,
+                                       int rows, int cols, float spacingX, float spacingZ) {
+    submitGrid(base, keys, rows, cols, spacingX, spacingZ,
                [&](const BatchKey &k, const DX::XMFLOAT4X4 &w) { AddObject(path, ObjectType::Dynamic, k, w); });
 }
 
 void GeometrySystem::submitGridStatic(RenderMode path, const GameObject &go, const std::vector<BatchKey> &keys,
                                       int rows, int cols, float spacingX, float spacingZ) {
-    submitGrid(go, keys, rows, cols, spacingX, spacingZ,
+    submitGrid(go.GetWorldMatrix(), keys, rows, cols, spacingX, spacingZ,
                [&](const BatchKey &k, const DX::XMFLOAT4X4 &w) { AddObject(path, ObjectType::Static, k, w); });
 }
 
@@ -74,10 +79,17 @@ void GeometrySystem::assignShadingModel(const std::vector<BatchKey> &keys, Shadi
 
 
 BatchBucket &GeometrySystem::getOrCreate(std::vector<BatchBucket> &list, const BatchKey &key) {
+    // consecutive adds usually go to the same bucket
+    if (!list.empty() && list.back().key == key) return list.back();
     for (auto &b: list) {
         if (b.key == key) return b;
     }
-    list.push_back(BatchBucket{key, {}});
+    std::vector<InstanceData> instances;
+    if (!spareInstances.empty()) {
+        instances = std::move(spareInstances.back());
+        spareInstances.pop_back();
+    }
+    list.push_back(BatchBucket{key, std::move(instances)});
     return list.back();
 }
 
@@ -98,8 +110,19 @@ void GeometrySystem::AddStatic(RenderMode p, const BatchKey &k, const DX::XMFLOA
 }
 
 void GeometrySystem::clearDynamic() {
-    clearBucketArray(bucketsInstancedDynamic);
-    clearBucketArray(bucketsNonInstancedDynamic);
+    recycleBuckets(bucketsInstancedDynamic);
+    recycleBuckets(bucketsNonInstancedDynamic);
+}
+
+// Keeps the buckets' instance vectors (and their capacity) for next frame's buckets instead of freeing them.
+void GeometrySystem::recycleBuckets(BucketArray &arr) {
+    for (auto &list: arr) {
+        for (auto bucket = list.rbegin(); bucket != list.rend(); ++bucket) {
+            bucket->instances.clear();
+            spareInstances.push_back(std::move(bucket->instances));
+        }
+        list.clear();
+    }
 }
 
 

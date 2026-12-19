@@ -111,18 +111,9 @@ void MotionObj::SetLookAtPos(DX::XMFLOAT3 lookAtPos) {
     lookAtPos.y = pos.y - lookAtPos.y;
     lookAtPos.z = pos.z - lookAtPos.z;
 
-    float pitch = 0.0f;
-    if (lookAtPos.y != 0.0f) {
-        const float distance = std::sqrt(lookAtPos.x * lookAtPos.x + lookAtPos.z * lookAtPos.z);
-        pitch = std::atan(lookAtPos.y / distance);
-    }
-
-    float yaw = 0.0f;
-    if (lookAtPos.x != 0.0f) {
-        yaw = std::atan(lookAtPos.x / lookAtPos.z);
-    }
-    if (lookAtPos.z > 0)
-        yaw += DX::XM_PI;
+    const float distance = std::sqrt(lookAtPos.x * lookAtPos.x + lookAtPos.z * lookAtPos.z);
+    const float pitch = std::atan2(lookAtPos.y, distance);
+    const float yaw = std::atan2(-lookAtPos.x, -lookAtPos.z);
 
     SetRotation(pitch, yaw, 0.0f);
 }
