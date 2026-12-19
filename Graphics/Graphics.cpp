@@ -1,10 +1,20 @@
 #include "Graphics.h"
+#include <dxgi1_5.h>
 #include <filesystem>
 
+static bool TearingSupported() {
+    Microsoft::WRL::ComPtr<IDXGIFactory5> factory;
+    BOOL allowed = FALSE;
+    return SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) &&
+           SUCCEEDED(factory->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowed, sizeof(allowed))) &&
+           allowed;
+}
 
-bool Graphics::Initialize(HWND hwnd, int width, int height) {
+
+bool Graphics::Initialize(HWND hwnd, int width, int height, const std::optional<BenchScene> &bench) {
     windowWidth = width;
     windowHeight = height;
+    benchScene = bench;
     fpsTimer.Start();
 
     if (!InitializeDirectX(hwnd))
@@ -170,6 +180,11 @@ void Graphics::ToneMapToTarget(ID3D11RenderTargetView *targetRTV, const D3D11_VI
 
 
 void Graphics::RenderFrame(RenderMode mode) {
+    if (benchScene) {
+        RenderBenchFrame(mode);
+        return;
+    }
+
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
@@ -396,7 +411,31 @@ void Graphics::RenderFrame(RenderMode mode) {
 
     RenderFPS();
 
-    swapchain->Present(0, NULL);
+    swapchain->Present(0, presentFlags);
+}
+
+// The frame without the UI and the sandbox's moving objects: shadow, scene, tonemap (ACES, EV 0), present.
+void Graphics::RenderBenchFrame(RenderMode mode) {
+    shadowSettingsBuffer.data.DepthBias = ui.shadowBias;
+    shadowSettingsBuffer.data.ShadowMode = 3; // PCF with the comparison sampler
+
+    tonemapCB.data.TonemapMode = 2; // ACES fitted
+    tonemapCB.data.Exposure = 1.0f;
+    tonemapCB.data.Gamma = ui.tonemapGamma;
+    tonemapCB.ApplyChanges();
+
+    float bgcolor[] = {0.0f, 0.0f, 0.0f, 1.0f};
+    deviceContext->ClearRenderTargetView(hdrRTV.Get(), bgcolor);
+    deviceContext->ClearDepthStencilView(depthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+    deviceContext->OMSetRenderTargets(1, hdrRTV.GetAddressOf(), depthStencilView.Get());
+
+    RenderShadow();
+    RenderMain(mode);
+
+    deviceContext->ClearRenderTargetView(renderTargetView.Get(), bgcolor);
+    ToneMapToTarget(renderTargetView.Get(), mainViewPort);
+
+    swapchain->Present(0, presentFlags);
 }
 
 
@@ -819,11 +858,15 @@ bool Graphics::InitializeDirectX(HWND hwnd) {
         scd.SampleDesc.Quality = 0;
 
         scd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-        scd.BufferCount = 1;
+        scd.BufferCount = 2;
         scd.OutputWindow = hwnd;
         scd.Windowed = TRUE;
-        scd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+        scd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         scd.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+        if (TearingSupported()) {
+            scd.Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+            presentFlags = DXGI_PRESENT_ALLOW_TEARING;
+        }
 
         HRESULT hr;
         hr = D3D11CreateDeviceAndSwapChain(adapter.pAdapter, // IDXGI Adapter
@@ -1292,6 +1335,30 @@ bool Graphics::InitializeShaders() {
     return true;
 }
 
+// Assimp turns the model left-handed (z negated), so the camera from the model file's coordinates is mirrored too.
+bool Graphics::InitializeBenchScene() {
+    if (!benchModel.Initialize(benchScene->modelPath, device.Get(), deviceContext.Get(), constantBuffer, true)) {
+        ErrorLogger::Log("Bench model loading failed!");
+        return false;
+    }
+    benchModelKeys = geometry.RegisterModel(benchModel.GetModel());
+    geometry.assignShadingModel(benchModelKeys, ShadingModel::PBR);
+    geometry.submitSingle(benchModelKeys, benchModel);
+
+    const DX::XMFLOAT3 &eye = benchScene->eye;
+    const DX::XMFLOAT3 &target = benchScene->target;
+    camera.SetPosition(eye.x, eye.y, -eye.z);
+    camera.SetLookAtPos({target.x, target.y, -target.z});
+    if (const std::optional<DX::XMFLOAT4> &sun = benchScene->sun) {
+        lights.directional.direction = {-sun->x, -sun->y, sun->z};
+        lights.directional.color = {1.0f, 1.0f, 1.0f};
+        lights.directional.strength = sun->w;
+    }
+    camera.SetProjectionValues(benchScene->fovDegrees,
+                               static_cast<float>(windowWidth) / static_cast<float>(windowHeight), 0.01f, 1000.0f);
+    return true;
+}
+
 bool Graphics::InitializeScene() {
     try {
         HRESULT hr = constantBuffer.Initialize(device.Get(), deviceContext.Get());
@@ -1321,6 +1388,9 @@ bool Graphics::InitializeScene() {
         d.direction = {-0.5f, -1.0f, 1.0f};
 
         lights.directional = d;
+
+        if (benchScene)
+            return InitializeBenchScene();
 
         PointLight p{};
 

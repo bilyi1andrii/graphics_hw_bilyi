@@ -151,14 +151,14 @@ LRESULT Engine::WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 
 
 bool Engine::Initialize(HINSTANCE hInstance, std::string in_window_title, std::string in_window_class, int width,
-                        int height) {
+                        int height, const std::optional<BenchScene> &bench) {
     timer.Start();
 
     if (!render_window.Initialize(this, hInstance, std::move(in_window_title), std::move(in_window_class), width,
                                   height)) {
         return false;
     }
-    if (!gfx.Initialize(render_window.GetHWND(), width, height)) {
+    if (!gfx.Initialize(render_window.GetHWND(), width, height, bench)) {
         return false;
     }
     return true;

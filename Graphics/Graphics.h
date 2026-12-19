@@ -2,6 +2,8 @@
 #define D3D11_TUTORIAL_GRAPHICS_H
 
 #include <d3d11.h>
+#include <optional>
+#include <string>
 #include <WICTextureLoader.h>
 #include <SpriteBatch.h>
 #include <SpriteFont.h>
@@ -28,6 +30,15 @@ struct UiState {
     float tonemapGamma = 2.2f;
 };
 
+// One model at a fixed camera, lit by the sun only, for benchmarks against other engines.
+struct BenchScene {
+    std::string modelPath;
+    DX::XMFLOAT3 eye{};    // model file's coordinates
+    DX::XMFLOAT3 target{}; // model file's coordinates
+    float fovDegrees = 45.0f; // vertical
+    std::optional<DX::XMFLOAT4> sun; // direction toward sun (model file's coordinates), strength
+};
+
 enum class PostFXMode {
     None = 0,
     PixelArt,
@@ -37,7 +48,7 @@ enum class PostFXMode {
 
 class Graphics {
 public:
-    bool Initialize(HWND hwnd, int width, int height);
+    bool Initialize(HWND hwnd, int width, int height, const std::optional<BenchScene> &bench = std::nullopt);
 
     void RenderFrame(RenderMode mode);
 
@@ -64,7 +75,9 @@ private:
     bool InitializeDirectX(HWND hwnd);
     bool InitializeShaders();
     bool InitializeScene();
+    bool InitializeBenchScene();
 
+    void RenderBenchFrame(RenderMode mode);
     void RenderFPS();
     void RenderMain(RenderMode mode);
     void RenderShadow();
@@ -80,6 +93,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Device> device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> deviceContext;
     Microsoft::WRL::ComPtr<IDXGISwapChain> swapchain;
+    UINT presentFlags = 0;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> renderTargetView;
 
     VertexShader vertexshader_inst;
@@ -123,6 +137,10 @@ private:
 
     int windowHeight = 0;
     int windowWidth = 0;
+
+    std::optional<BenchScene> benchScene;
+    GameObject benchModel;
+    std::vector<BatchKey> benchModelKeys;
 
     std::vector<BatchKey> cubeKeys;
     std::vector<BatchKey> amogusKeys;

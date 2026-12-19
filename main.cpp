@@ -1,6 +1,9 @@
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include "Engine.h"
+#include <shellapi.h>
 
 // Assets and shaders are loaded with paths relative to the project root
 // (Data/..., shaders_bin/...). The exe can live in cmake-build-*/ (Ninja) or
@@ -32,6 +35,39 @@ void SaveCSV(const std::string &path,
         f << i << "," << data[i] << "\n";
 }
 
+// bench mode: --model FILE --camera EX,EY,EZ,TX,TY,TZ [--fov DEG] [--sun DX,DY,DZ,S]; no arguments: the sandbox scene
+static std::optional<BenchScene> ParseBenchScene(bool &valid) {
+    int argc = 0;
+    LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    BenchScene scene;
+    bool hasCamera = false;
+    valid = argc % 2 == 1;
+    for (int i = 1; valid && i + 1 < argc; i += 2) {
+        const std::wstring arg = argv[i];
+        const std::wstring value = argv[i + 1];
+        if (arg == L"--model") {
+            scene.modelPath = std::filesystem::path(value).string();
+        } else if (arg == L"--camera") {
+            DX::XMFLOAT3 &e = scene.eye, &t = scene.target;
+            hasCamera = swscanf_s(value.c_str(), L"%f,%f,%f,%f,%f,%f", &e.x, &e.y, &e.z, &t.x, &t.y, &t.z) == 6;
+            valid = hasCamera;
+        } else if (arg == L"--sun") {
+            DX::XMFLOAT4 sun{};
+            valid = swscanf_s(value.c_str(), L"%f,%f,%f,%f", &sun.x, &sun.y, &sun.z, &sun.w) == 4 && sun.w > 0.0f;
+            scene.sun = sun;
+        } else if (arg == L"--fov") {
+            valid = swscanf_s(value.c_str(), L"%f", &scene.fovDegrees) == 1;
+        } else {
+            valid = false;
+        }
+    }
+    LocalFree(argv);
+    if (argc == 1)
+        return std::nullopt;
+    valid = valid && !scene.modelPath.empty() && hasCamera;
+    return valid ? std::optional(scene) : std::nullopt;
+}
+
 int time_flag = false;
 
 int APIENTRY wWinMain(HINSTANCE hIstance,
@@ -46,8 +82,15 @@ int APIENTRY wWinMain(HINSTANCE hIstance,
 
     SetWorkingDirectoryToProjectRoot();
 
+    bool validArgs = true;
+    const std::optional<BenchScene> benchScene = ParseBenchScene(validArgs);
+    if (!validArgs) {
+        ErrorLogger::Log("Usage: --model FILE --camera EX,EY,EZ,TX,TY,TZ [--fov DEG] [--sun DX,DY,DZ,S]");
+        return 2;
+    }
+
     Engine engine;
-    if (!engine.Initialize(hIstance, "Title", "MyWindowClass", 1280, 720))
+    if (!engine.Initialize(hIstance, "Title", "MyWindowClass", 1280, 720, benchScene))
         return 0;
 
     int phase = 0; // 0 = Instanced, 1 = NonInstanced, 2 = done
